@@ -1,0 +1,370 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Financeiro — Assinatura e Faturas — Vértice Acadêmico</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E11D48',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#CAD3FF',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#B0BEFE',
+        'light-on-secondary-container': '#3D4C83',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A73400',
+        'light-on-tertiary-container': '#FFC9B7',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#1A1B23',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D9D9E5',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F2FE',
+        'light-surface-container': '#EDEDF9',
+        'light-surface-container-high': '#E8E7F3',
+        'light-surface-container-highest': '#E2E1ED',
+        'light-on-surface': '#1A1B23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#CAD3FF',
+        'dark-secondary': '#B7C4FF',
+        'dark-on-secondary': '#1D2C63',
+        'dark-secondary-container': '#35437B',
+        'dark-on-secondary-container': '#A4B2F1',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFC9B7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E2E1ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#1A1B23',
+        'dark-surface-container': '#1E1F27',
+        'dark-surface-container-high': '#282932',
+        'dark-surface-container-highest': '#33343D',
+        'dark-on-surface': '#E2E1ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E2E1ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] bg-light-surface text-light-on-surface flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Sidebar compartilhada -->
+    <aside class="w-60 shrink-0 min-h-[1024px] bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col justify-between p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary inline-flex items-center justify-center font-headline text-title-md" data-design-text-token="title-md">V</span>
+            <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Vértice</span>
+          </div>
+          <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">plataforma-estudos</span>
+        </div>
+
+        <nav aria-label="Navegação principal" class="flex flex-col gap-gutter-xs">
+          <a href="../analytics-dashboard/AnalyticsDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="../study-simulator/StudySimulator.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">quiz</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Simulador</span>
+          </a>
+          <a href="../admin-crud/AdminCrud.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Administração</span>
+          </a>
+          <a href="../finance-overview/FinanceOverview.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm bg-light-surface-container-low text-light-primary border border-light-outline-variant">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Financeiro</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-gutter-md border-t border-light-outline-variant flex items-center gap-gutter-sm">
+        <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">MC</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Mariana Costa</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Engenharia · Admin</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Conteúdo principal -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">FinanceOverview</span>
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Assinatura e faturas</h1>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <a href="../finance-checkout/FinanceCheckout.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm bg-light-primary text-light-on-primary border border-light-primary hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upgrade</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Alterar plano</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-xl max-w-[1200px] w-full mx-auto flex flex-col gap-gutter-lg">
+        <!-- Resumo financeiro da assinatura -->
+        <section aria-label="Resumo da assinatura" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-light-on-surface-variant" data-design-text-token="title-md">Plano atual</span>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Ativo</span>
+                </span>
+              </div>
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Universitário Anual</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">R$ 29,00/mês · Acesso completo a todas as trilhas</p>
+            </div>
+            <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">Renova em 15/03/2027</span>
+              <a href="../finance-checkout/FinanceCheckout.html" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Gerenciar</a>
+            </footer>
+          </article>
+
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-light-on-surface-variant" data-design-text-token="title-md">Forma de pagamento</span>
+                <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">credit_card</span>
+              </div>
+              <h2 class="font-mono text-title-lg text-light-on-surface tabular-nums" data-design-text-token="title-lg">Visa •••• 4821</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Validade 09/2029 · Mariana Costa</p>
+            </div>
+            <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Cobrança recorrente</span>
+              <a href="../finance-checkout/FinanceCheckout.html" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Atualizar cartão</a>
+            </footer>
+          </article>
+
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-light-on-surface-variant" data-design-text-token="title-md">Próxima fatura</span>
+                <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">receipt_long</span>
+              </div>
+              <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">R$ 348,00</span>
+              <p class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Faturamento anual em 15/03/2027</p>
+            </div>
+            <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-mono text-mono-md text-success" data-design-text-token="mono-md">35% desconto estudantil</span>
+            </footer>
+          </article>
+        </section>
+
+        <!-- Tabela de histórico de faturas -->
+        <section aria-label="Histórico de faturas" class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <h2 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Histórico de pagamentos</h2>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Exportar recibos</span>
+            </button>
+          </div>
+
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-sm">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Fatura</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Descrição</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Data</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Status</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm text-right">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Valor</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm text-right">
+                    <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Comprovante</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant">
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">FAT-2026-0315</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Plano Universitário Anual (12 meses)</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">15/03/2026</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">Pago</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">R$ 348,00</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right">
+                    <button type="button" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Baixar PDF</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">FAT-2026-0215</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Plano Mensal Estudante</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">15/02/2026</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">Pago</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">R$ 44,90</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right">
+                    <button type="button" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Baixar PDF</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">FAT-2026-0115</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Simulado Nacional Extra — Engenharia</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">15/01/2026</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md">
+                    <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">Estornado</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right tabular-nums">
+                    <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">R$ 19,90</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-md text-right">
+                    <button type="button" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Ver nota</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,3632 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="aurora">
+  <title>Plataforma de Estudos &amp; Telemetria Analítica — Supabase + Grafana</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps (Aurora) */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series, in order of use */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --border-sage: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --border-cyan: color-mix(in srgb, var(--primary) 35%, transparent);
+      --border-amber: color-mix(in srgb, var(--data-3) 38%, transparent);
+      --border-error: color-mix(in srgb, var(--error) 38%, transparent);
+      --primary-hover: color-mix(in srgb, var(--primary), var(--on-surface) 18%);
+      --danger-hover: color-mix(in srgb, var(--error), var(--on-surface) 14%);
+
+      /* Shared tokens */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      /* Type scale (Dashboard / Data Explorer) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1360px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--on-surface);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography helpers */
+    .title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.16;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .panel-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .subtitle {
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+      margin: var(--space-xs) 0 0 0;
+      max-width: 78ch;
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .mono-value {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header & Workspace Navigation */
+    .app-header {
+      display: grid;
+      gap: var(--space-md);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-md);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .workspace-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      color: var(--on-surface-variant);
+      font-family: var(--font-headline);
+      font-weight: 500;
+      font-size: 0.9375rem;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out);
+    }
+
+    .nav-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .nav-btn.is-active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    /* Aurora Mineral Panels & Wells */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .panel-compact {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+    }
+
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .kpi-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+
+    .metric-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.2rem + 0.9vw, 2rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      line-height: 1.15;
+    }
+
+    .metric-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .metric-delta.is-positive { color: var(--tertiary); }
+    .metric-delta.is-warning { color: var(--warning); }
+    .metric-delta.is-primary { color: var(--primary); }
+
+    /* Status chips */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid var(--border-sage);
+      border-radius: var(--rounded);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      white-space: nowrap;
+    }
+
+    .status-chip.is-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border-color: var(--border-cyan);
+    }
+
+    .status-chip.is-amber {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--border-amber);
+    }
+
+    .status-chip.is-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--border-error);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  opacity var(--dur-micro) var(--ease-out);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: var(--hairline-strong);
+      color: var(--on-surface);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+
+    .btn-danger {
+      background: var(--error-tint);
+      border: 1px solid var(--border-error);
+      color: var(--error);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--error);
+      color: var(--on-error);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: 0.8125rem;
+    }
+
+    /* Form controls with always-visible labels above */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    .field {
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+
+    .field label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      padding: 0 var(--space-md);
+      min-height: 44px;
+      transition: border-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .select {
+      padding-right: var(--space-xl);
+    }
+
+    .textarea {
+      padding: var(--space-sm) var(--space-md);
+      min-height: 96px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: 0 0 0 2px var(--cyan-tint);
+    }
+
+    .field-error {
+      font-size: 0.8125rem;
+      color: var(--error);
+      min-height: 1.1em;
+    }
+
+    /* Workspace sections */
+    .workspace-view {
+      display: none;
+      gap: var(--space-lg);
+    }
+
+    .workspace-view.is-active {
+      display: grid;
+      animation: fadeSlideIn var(--dur-short) var(--ease-out);
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Analytics / Grafana Panels */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+
+    .col-span-7 { grid-column: span 7; }
+    .col-span-5 { grid-column: span 5; }
+    .col-span-6 { grid-column: span 6; }
+    .col-span-12 { grid-column: span 12; }
+
+    .chart-panel {
+      display: grid;
+      gap: var(--space-md);
+      align-content: start;
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-sm);
+    }
+
+    .chart-box {
+      width: 100%;
+      min-height: 320px;
+      height: 320px;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+    }
+
+    .grafana-drawer {
+      display: none;
+      gap: var(--space-sm);
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    .grafana-drawer.is-open {
+      display: grid;
+    }
+
+    .code-pre {
+      margin: 0;
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      line-height: 1.55;
+      color: var(--on-surface);
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 340px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline-strong);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+
+    tbody td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+      font-size: 0.9rem;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-container);
+    }
+
+    .num-col {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Study Mode Layout */
+    .study-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .option-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .option-btn {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: start;
+      text-align: left;
+      width: 100%;
+      min-height: 48px;
+      padding: var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+    }
+
+    .option-btn.is-selected {
+      background: var(--primary-container);
+      border-color: var(--primary);
+    }
+
+    .option-btn.is-correct {
+      background: var(--sage-tint);
+      border-color: var(--tertiary);
+    }
+
+    .option-btn.is-wrong {
+      background: var(--error-tint);
+      border-color: var(--error);
+    }
+
+    .option-key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      border: var(--hairline);
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--on-surface);
+    }
+
+    .feedback-box {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .feedback-box.is-correct {
+      border-color: var(--tertiary);
+      background: var(--sage-tint);
+    }
+
+    .feedback-box.is-wrong {
+      border-color: var(--error);
+      background: var(--error-tint);
+    }
+
+    /* Admin Layout */
+    .admin-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .options-editor-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .option-edit-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Inline notification banner */
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--cyan-tint);
+      border-color: var(--border-cyan);
+      color: var(--on-surface);
+      font-size: 0.9rem;
+    }
+
+    .banner.is-visible { display: flex; }
+    .banner.is-success { background: var(--sage-tint); border-color: var(--border-sage); }
+    .banner.is-error { background: var(--error-tint); border-color: var(--border-error); }
+
+    /* Code tabs inside Supabase Architecture */
+    .code-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-sm);
+    }
+
+    .empty-state {
+      padding: var(--space-xl);
+      text-align: left;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+      display: grid;
+      gap: var(--space-sm);
+      justify-items: start;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: var(--rounded-full);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    .inline-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .stack-md { display: grid; gap: var(--space-md); }
+    .stack-sm { display: grid; gap: var(--space-sm); }
+    .stack-xs { display: grid; gap: var(--space-xs); }
+
+    .code-tabs .btn.is-active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      .col-span-7, .col-span-5, .col-span-6 { grid-column: span 12; }
+      .study-layout, .admin-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        grid-template-columns: minmax(0, 1fr);
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+      .panel { padding: var(--space-md); }
+      .chart-box { min-height: 280px; height: 280px; }
+      .header-actions { width: 100%; }
+      .header-actions .btn { flex: 1 1 auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1 class="title">Plataforma de Estudos &amp; Telemetria Analítica</h1>
+          <p class="subtitle">
+            Estrutura modular de estudos com simulador de provas, painel estatístico preparado para Grafana (PostgreSQL),
+            administração CRUD completa de questões e disciplinas, e arquitetura pronta para Supabase em TypeScript/JavaScript.
+          </p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportGrafanaDashboardJSON()">
+            <i data-lucide="activity" aria-hidden="true"></i>
+            Exportar Grafana JSON
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportSupabaseSQL()">
+            <i data-lucide="database" aria-hidden="true"></i>
+            Baixar SQL Supabase
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportFullBackupJSON()">
+            <i data-lucide="download" aria-hidden="true"></i>
+            Backup JSON
+          </button>
+        </div>
+      </div>
+
+      <nav class="workspace-nav" aria-label="Áreas da plataforma">
+        <button type="button" class="nav-btn is-active" id="nav-analytics" onclick="switchView('analytics')">
+          <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+          Relatórios &amp; Grafana
+        </button>
+        <button type="button" class="nav-btn" id="nav-study" onclick="switchView('study')">
+          <i data-lucide="book-open-check" aria-hidden="true"></i>
+          Estudar &amp; Simulado
+        </button>
+        <button type="button" class="nav-btn" id="nav-admin" onclick="switchView('admin')">
+          <i data-lucide="shield-check" aria-hidden="true"></i>
+          Admin (CRUD Completo)
+        </button>
+        <button type="button" class="nav-btn" id="nav-architecture" onclick="switchView('architecture')">
+          <i data-lucide="server-cog" aria-hidden="true"></i>
+          Supabase &amp; Código TS/SQL
+        </button>
+      </nav>
+
+      <div id="global-banner" class="banner" role="status" aria-live="polite">
+        <span id="global-banner-text"></span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="hideBanner()">Fechar</button>
+      </div>
+    </header>
+
+    <!-- KPI SUMMARY ROW (ALWAYS VISIBLE) -->
+    <section aria-label="Indicadores principais">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="data-label">Banco de Questões</span>
+          <div class="metric-value" id="kpi-total-questions">0</div>
+          <div class="metric-delta is-primary" id="kpi-disciplines-count">0 disciplinas cadastradas</div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Questões Respondidas</span>
+          <div class="metric-value" id="kpi-total-attempts">0</div>
+          <div class="metric-delta" id="kpi-coverage-pct">0% do banco praticado</div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Taxa de Acerto Global</span>
+          <div class="metric-value" id="kpi-accuracy">—</div>
+          <div class="metric-delta is-positive" id="kpi-accuracy-status">Meta de aprovação: 75%</div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Latência Média / Questão</span>
+          <div class="metric-value" id="kpi-avg-time">—</div>
+          <div class="metric-delta" id="kpi-std-time">Desvio-padrão: —</div>
+        </article>
+        <article class="kpi-card">
+          <span class="data-label">Destino de Persistência</span>
+          <div class="metric-value" style="font-size: 1.15rem; padding-top: var(--space-xs);" id="kpi-db-mode">Sandbox Local</div>
+          <div class="metric-delta is-positive" id="kpi-db-target">Schema Supabase: public</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- VIEW 1: RELATÓRIOS & GRAFANA -->
+    <main id="view-analytics" class="workspace-view is-active">
+      <section class="panel stack-md">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Painel Estatístico &amp; Observabilidade Grafana</h2>
+            <p class="subtitle">
+              Visualizações configuradas com consultas PostgreSQL (<code>$__timeGroup</code> / <code>$__timeFilter</code>) e exportação direta de Painéis JSON para Grafana.
+            </p>
+          </div>
+          <div class="inline-row">
+            <div class="field" style="min-width: 180px;">
+              <label for="analytics-discipline-filter">Filtrar Disciplina</label>
+              <select id="analytics-discipline-filter" class="select" onchange="renderAnalytics()">
+                <option value="all">Todas as disciplinas</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="loadBenchmarkDataset()">
+              <i data-lucide="sparkles" aria-hidden="true"></i>
+              Carregar Benchmark Sintético
+            </button>
+            <button type="button" class="btn btn-danger" id="btn-clear-attempts-analytics" onclick="clearAttemptsWithConfirm(this)">
+              <i data-lucide="trash-2" aria-hidden="true"></i>
+              Zerar Métricas de Estudo
+            </button>
+          </div>
+        </div>
+
+        <div id="analytics-empty-notice" class="well" style="display: none;">
+          <div class="inline-row" style="justify-content: space-between;">
+            <div>
+              <strong>Sem registros individuais de resolução ainda.</strong>
+              <p class="subtitle" style="margin-top: var(--space-xs);">
+                Os gráficos de distribuição do banco abaixo já refletem as questões reais cadastradas. Para popular a série temporal e a acurácia por disciplina, responda questões na aba <strong>Estudar &amp; Simulado</strong> ou clique em <strong>Carregar Benchmark Sintético</strong> para testar o painel Grafana.
+              </p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchView('study')">Ir para Simulado</button>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <!-- Chart 1: Time Series (Grafana Time Series Panel) -->
+          <article class="panel-compact chart-panel col-span-7">
+            <div class="chart-header">
+              <div>
+                <h3 class="panel-title">Série Temporal: Acurácia (%) &amp; Tempo Médio (s)</h3>
+                <span class="data-label">Grafana Panel Type: timeseries · Fonte: public.user_answers</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="toggleGrafanaDrawer('drawer-ts')">
+                <i data-lucide="code-2" aria-hidden="true"></i>
+                SQL &amp; Grafana JSON
+              </button>
+            </div>
+            <div id="chart-timeseries" class="chart-box"></div>
+            <div id="drawer-ts" class="grafana-drawer">
+              <div class="inline-row" style="justify-content: space-between;">
+                <span class="data-label">Query PostgreSQL para Grafana Data Source</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('sql-ts')">Copiar SQL</button>
+              </div>
+              <pre id="sql-ts" class="code-pre"></pre>
+            </div>
+          </article>
+
+          <!-- Chart 2: Radar / Readiness Gauge -->
+          <article class="panel-compact chart-panel col-span-5">
+            <div class="chart-header">
+              <div>
+                <h3 class="panel-title">Índice de Domínio por Disciplina vs. Meta</h3>
+                <span class="data-label">Grafana Panel Type: gauge / radar · Fonte: vw_grafana_discipline_stats</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="toggleGrafanaDrawer('drawer-radar')">
+                <i data-lucide="code-2" aria-hidden="true"></i>
+                SQL &amp; Grafana JSON
+              </button>
+            </div>
+            <div id="chart-readiness-radar" class="chart-box"></div>
+            <div id="drawer-radar" class="grafana-drawer">
+              <div class="inline-row" style="justify-content: space-between;">
+                <span class="data-label">Query PostgreSQL para Grafana Data Source</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('sql-radar')">Copiar SQL</button>
+              </div>
+              <pre id="sql-radar" class="code-pre"></pre>
+            </div>
+          </article>
+
+          <!-- Chart 3: Accuracy & Volume by Discipline -->
+          <article class="panel-compact chart-panel col-span-6">
+            <div class="chart-header">
+              <div>
+                <h3 class="panel-title">Taxa de Acerto (%) e Volume por Disciplina</h3>
+                <span class="data-label">Grafana Panel Type: barchart · Meta de corte: 75%</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="toggleGrafanaDrawer('drawer-acc')">
+                <i data-lucide="code-2" aria-hidden="true"></i>
+                SQL &amp; Grafana JSON
+              </button>
+            </div>
+            <div id="chart-discipline-accuracy" class="chart-box"></div>
+            <div id="drawer-acc" class="grafana-drawer">
+              <div class="inline-row" style="justify-content: space-between;">
+                <span class="data-label">Query PostgreSQL para Grafana Data Source</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('sql-acc')">Copiar SQL</button>
+              </div>
+              <pre id="sql-acc" class="code-pre"></pre>
+            </div>
+          </article>
+
+          <!-- Chart 4: Question Bank Composition by Difficulty -->
+          <article class="panel-compact chart-panel col-span-6">
+            <div class="chart-header">
+              <div>
+                <h3 class="panel-title">Composição do Banco por Dificuldade</h3>
+                <span class="data-label">Grafana Panel Type: bargauge / stacked · Fonte: public.questions</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="toggleGrafanaDrawer('drawer-bank')">
+                <i data-lucide="code-2" aria-hidden="true"></i>
+                SQL &amp; Grafana JSON
+              </button>
+            </div>
+            <div id="chart-bank-coverage" class="chart-box"></div>
+            <div id="drawer-bank" class="grafana-drawer">
+              <div class="inline-row" style="justify-content: space-between;">
+                <span class="data-label">Query PostgreSQL para Grafana Data Source</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('sql-bank')">Copiar SQL</button>
+              </div>
+              <pre id="sql-bank" class="code-pre"></pre>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Quantitative Statistics Table -->
+      <section class="panel stack-md">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Matriz Estatística Descritiva por Disciplina</h2>
+            <p class="subtitle">
+              Indicadores quantitativos de tendência central (média, mediana) e dispersão (desvio-padrão) aplicados ao monitoramento de estudos.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportStatsCSV()">
+            <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+            Exportar CSV
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Disciplina</th>
+                <th class="num-col">Questões</th>
+                <th class="num-col">Respostas</th>
+                <th class="num-col">Acertos</th>
+                <th class="num-col">Acurácia (%)</th>
+                <th class="num-col">Meta (%)</th>
+                <th class="num-col">Média Tempo (s)</th>
+                <th class="num-col">Mediana (s)</th>
+                <th class="num-col">Desvio-Padrão (s)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="stats-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 2: ESTUDAR & SIMULADO -->
+    <section id="view-study" class="workspace-view" aria-label="Simulador de estudos">
+      <div class="panel stack-md">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Simulador de Provas &amp; Resolução Comentada</h2>
+            <p class="subtitle">
+              Filtre por disciplina, dificuldade ou formato. Cada resposta registra a telemetria de acurácia e tempo de execução para os relatórios do Grafana.
+            </p>
+          </div>
+          <div class="inline-row">
+            <span class="status-chip is-cyan" id="study-timer-badge">Tempo na questão: 0s</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetStudySessionFilter()">Reiniciar Fila</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="study-filter-discipline">Disciplina</label>
+            <select id="study-filter-discipline" class="select" onchange="applyStudyFilters()">
+              <option value="all">Todas as disciplinas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="study-filter-difficulty">Dificuldade</label>
+            <select id="study-filter-difficulty" class="select" onchange="applyStudyFilters()">
+              <option value="all">Todas</option>
+              <option value="facil">Fácil</option>
+              <option value="medio">Médio</option>
+              <option value="dificil">Difícil</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="study-filter-type">Tipo de Questão</label>
+            <select id="study-filter-type" class="select" onchange="applyStudyFilters()">
+              <option value="all">Todos os formatos</option>
+              <option value="mc">Múltipla Escolha (A–E)</option>
+              <option value="tf">Certo / Errado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="study-filter-status">Status de Resolução</label>
+            <select id="study-filter-status" class="select" onchange="applyStudyFilters()">
+              <option value="all">Todas do filtro</option>
+              <option value="unanswered">Apenas não respondidas</option>
+              <option value="wrong">Apenas que errei</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="study-layout">
+        <!-- Main Question Card -->
+        <article class="panel stack-md" id="study-question-card">
+          <div id="study-question-container" class="stack-md"></div>
+        </article>
+
+        <!-- Side Queue & Recent Log -->
+        <aside class="panel stack-md" aria-label="Fila do simulado e histórico recente">
+          <div class="stack-sm">
+            <div class="inline-row" style="justify-content: space-between;">
+              <span class="data-label">Progresso da Fila Atual</span>
+              <span class="mono-value" id="study-queue-counter">0 / 0</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="study-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <span class="data-label">Navegação Rápida da Fila</span>
+            <div id="study-queue-pills" class="inline-row"></div>
+          </div>
+
+          <div class="stack-sm" style="border-top: var(--hairline); padding-top: var(--space-md);">
+            <span class="data-label">Últimos Registros de Telemetria</span>
+            <div id="study-recent-log" class="stack-sm"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ADMINISTRAÇÃO (CRUD COMPLETO) -->
+    <section id="view-admin" class="workspace-view" aria-label="Administração CRUD completa">
+      <div class="admin-grid">
+        <!-- Left Column: Question Create / Update Form -->
+        <article class="panel stack-md">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title" id="admin-form-title">Nova Questão de Prova</h2>
+              <p class="subtitle">CRUD completo sincronizado com o Simulador e os scripts SQL do Supabase.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetQuestionForm()">Limpar Formulário</button>
+          </div>
+
+          <form id="question-crud-form" class="stack-md" onsubmit="saveQuestionFromForm(event)">
+            <input type="hidden" id="q-id" value="">
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="q-discipline">Disciplina *</label>
+                <select id="q-discipline" class="select" required></select>
+              </div>
+              <div class="field">
+                <label for="q-difficulty">Dificuldade *</label>
+                <select id="q-difficulty" class="select" required>
+                  <option value="facil">Fácil</option>
+                  <option value="medio" selected>Médio</option>
+                  <option value="dificil">Difícil</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="q-type">Formato da Questão *</label>
+                <select id="q-type" class="select" onchange="renderAdminOptionsEditor()">
+                  <option value="mc">Múltipla Escolha (A–E)</option>
+                  <option value="tf">Certo / Errado (Cespe)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="q-source">Banca / Fonte de Referência *</label>
+                <input id="q-source" type="text" class="input" placeholder="Ex: ANPD Regimento Interno Art. 46" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="q-prompt">Enunciado da Questão *</label>
+              <textarea id="q-prompt" class="textarea" placeholder="Digite o enunciado completo da questão..." required></textarea>
+            </div>
+
+            <div class="stack-sm">
+              <span class="data-label">Alternativas &amp; Gabarito *</span>
+              <div id="admin-options-editor" class="options-editor-list"></div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="q-correct">Gabarito Oficial *</label>
+                <select id="q-correct" class="select" required></select>
+              </div>
+              <div class="field">
+                <label for="q-tags">Tags (separadas por vírgula)</label>
+                <input id="q-tags" type="text" class="input" placeholder="Ex: lgpd, pauta, prazo">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="q-explanation">Comentário / Fundamentação Teórica *</label>
+              <textarea id="q-explanation" class="textarea" placeholder="Explique por que o gabarito está correto, citando artigo, regra ou cálculo..." required></textarea>
+            </div>
+
+            <div id="admin-form-error" class="field-error" role="alert"></div>
+
+            <div class="inline-row">
+              <button type="submit" class="btn btn-primary" id="btn-save-question">
+                <i data-lucide="save" aria-hidden="true"></i>
+                Salvar Questão
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="resetQuestionForm()">Cancelar Edição</button>
+            </div>
+          </form>
+        </article>
+
+        <!-- Right Column: Question Bank Catalog + Discipline CRUD -->
+        <div class="stack-lg">
+          <article class="panel stack-md">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Catálogo de Questões (Read / Update / Delete)</h2>
+                <p class="subtitle">Pesquise, filtre, edite, duplique ou exclua registros do banco ativo.</p>
+              </div>
+              <span class="status-chip is-cyan" id="admin-count-badge">0 registros</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="admin-search">Buscar por enunciado, fonte ou tag</label>
+                <input id="admin-search" type="search" class="input" placeholder="Filtrar questões..." oninput="renderAdminCatalog()">
+              </div>
+              <div class="field">
+                <label for="admin-filter-disc">Filtrar Disciplina</label>
+                <select id="admin-filter-disc" class="select" onchange="renderAdminCatalog()">
+                  <option value="all">Todas</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-wrap" style="max-height: 460px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID / Fonte</th>
+                    <th>Disciplina</th>
+                    <th>Enunciado</th>
+                    <th>Nível</th>
+                    <th>Gabarito</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-questions-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Discipline CRUD & Data Batch Tools -->
+          <article class="panel stack-md">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">Gerenciamento de Disciplinas (CRUD)</h2>
+                <p class="subtitle">Cadastre novas matérias, ajuste metas de acurácia (%) para os gráficos do Grafana ou remova disciplinas vazias.</p>
+              </div>
+            </div>
+
+            <form id="discipline-crud-form" class="form-grid" onsubmit="saveDisciplineFromForm(event)">
+              <input type="hidden" id="d-id" value="">
+              <div class="field">
+                <label for="d-name">Nome da Disciplina *</label>
+                <input id="d-name" type="text" class="input" placeholder="Ex: Direito Digital" required>
+              </div>
+              <div class="field">
+                <label for="d-target">Meta de Acerto (%) *</label>
+                <input id="d-target" type="number" class="input" min="10" max="100" value="75" required>
+              </div>
+              <div class="inline-row">
+                <button type="submit" class="btn btn-primary" id="btn-save-discipline">Salvar Disciplina</button>
+                <button type="button" class="btn btn-secondary" onclick="resetDisciplineForm()">Limpar</button>
+              </div>
+            </form>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Slug</th>
+                    <th>Disciplina</th>
+                    <th class="num-col">Meta (%)</th>
+                    <th class="num-col">Questões</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-disciplines-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="well stack-sm">
+              <span class="data-label">Importação em Lote (JSON) &amp; Restauração</span>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="import-json-input">Importar arquivo JSON de questões/backup</label>
+                  <input id="import-json-input" type="file" accept=".json,application/json" class="input" style="padding-top: 9px;" onchange="handleJSONImport(event)">
+                </div>
+                <div class="inline-row">
+                  <button type="button" class="btn btn-danger" id="btn-restore-defaults" onclick="restoreDefaultBankWithConfirm(this)">
+                    Restaurar Banco Inicial das Fontes
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SUPABASE & ARQUITETURA TS/SQL -->
+    <section id="view-architecture" class="workspace-view" aria-label="Arquitetura Supabase PostgreSQL e TypeScript">
+      <div class="charts-grid">
+        <!-- Connection Configuration Panel -->
+        <article class="panel stack-md col-span-5">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Configuração Supabase (PostgreSQL)</h2>
+              <p class="subtitle">
+                Parâmetros de conexão para seu projeto Supabase em produção (TypeScript/JavaScript + PostgREST).
+              </p>
+            </div>
+          </div>
+
+          <form id="supabase-config-form" class="stack-md" onsubmit="saveSupabaseConfig(event)">
+            <div class="field">
+              <label for="sb-project-host">Host do Projeto Supabase (sem protocolo)</label>
+              <input id="sb-project-host" type="text" class="input" placeholder="xyzcompany.supabase.co" required>
+            </div>
+
+            <div class="field">
+              <label for="sb-anon-key">Supabase Anon / Publishable Key</label>
+              <input id="sb-anon-key" type="password" class="input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="sb-schema">Schema PostgreSQL</label>
+                <input id="sb-schema" type="text" class="input" value="public" required>
+              </div>
+              <div class="field">
+                <label for="sb-grafana-interval">Janela Grafana Padrão</label>
+                <select id="sb-grafana-interval" class="select">
+                  <option value="1d">1 dia ($__timeGroup 1d)</option>
+                  <option value="6h">6 horas ($__timeGroup 6h)</option>
+                  <option value="1h">1 hora ($__timeGroup 1h)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="well stack-xs">
+              <span class="data-label">Status de Rede do Ambiente</span>
+              <p class="subtitle" style="margin: 0;">
+                Neste ambiente sandbox isolado, requisições HTTP externas são bloqueadas por segurança; os dados operam com persistência nativa e podem ser exportados a qualquer momento em SQL <code>INSERT</code> ou JSON para seu banco Supabase PostgreSQL.
+              </p>
+            </div>
+
+            <div class="inline-row">
+              <button type="submit" class="btn btn-primary">Salvar Configuração</button>
+              <button type="button" class="btn btn-secondary" onclick="validateSupabaseDryRun()">Validar Payload &amp; Schema</button>
+            </div>
+            <div id="sb-validation-result" class="field-error" style="color: var(--tertiary);"></div>
+          </form>
+        </article>
+
+        <!-- Code Blueprints: SQL Schema, TypeScript Client, Grafana Queries, Architecture -->
+        <article class="panel stack-md col-span-7">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Código de Integração: PostgreSQL + TypeScript + Grafana</h2>
+              <p class="subtitle">Arquivos prontos para copiar ou baixar diretamente para seu repositório.</p>
+            </div>
+            <div class="inline-row">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyActiveArchCode()">
+                <i data-lucide="copy" aria-hidden="true"></i>
+                Copiar Código Ativo
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="downloadActiveArchFile()">
+                <i data-lucide="download" aria-hidden="true"></i>
+                Baixar Arquivo
+              </button>
+            </div>
+          </div>
+
+          <div class="code-tabs" role="tablist" aria-label="Arquivos de arquitetura">
+            <button type="button" class="btn btn-secondary btn-sm is-active" id="tab-sql" onclick="switchArchTab('sql')">schema_supabase.sql</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="tab-ts" onclick="switchArchTab('ts')">studyService.ts</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="tab-seed" onclick="switchArchTab('seed')">seed_questoes.sql</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="tab-structure" onclick="switchArchTab('structure')">estrutura_projeto.txt</button>
+          </div>
+
+          <div class="well">
+            <pre id="arch-code-viewer" class="code-pre" style="max-height: 520px;"></pre>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // 1. INITIAL GROUNDED DATA (100% traced to provided study sources)
+    // =========================================================================
+    const INITIAL_DISCIPLINES = [
+      { id: 'regimento-anpd', name: 'Regimento Interno ANPD', target: 80 },
+      { id: 'lgpd-encarregado', name: 'LGPD & Encarregado', target: 80 },
+      { id: 'legislacao-regulacao', name: 'Legislação, LAI & AIR', target: 75 },
+      { id: 'ti-dados', name: 'TI, APIs & Bancos de Dados', target: 75 },
+      { id: 'portugues-redacao', name: 'Português & Redação Oficial', target: 75 },
+      { id: 'rlm', name: 'Raciocínio Lógico & Matemática', target: 70 }
+    ];
+
+    const INITIAL_QUESTIONS = [
+      {
+        id: 'Q-001',
+        disciplineId: 'regimento-anpd',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'ANPD Regimento Interno comentado (Art. 46)',
+        prompt: `Sobre as Reuniões Deliberativas do Conselho Diretor da ANPD (Art. 46 e regras de pauta), assinale a alternativa CORRETA:`,
+        options: {
+          A: `A pauta deve ser publicada no sítio eletrônico com 5 dias úteis de antecedência, sendo vedada qualquer dispensa do prazo.`,
+          B: `A pauta é publicada no sítio 3 dias úteis antes, com voto e documentos enviados aos Diretores, podendo o prazo ser dispensado em urgência a critério do Diretor-Presidente.`,
+          C: `As Reuniões Deliberativas são instaladas com a presença de maioria simples do Conselho Diretor, admitindo exame de matérias fora de pauta sem motivação.`,
+          D: `A inclusão de matérias em pauta é competência exclusiva e indelegável da Secretaria-Geral, sem participação do Diretor-Presidente.`,
+          E: `Os documentos e votos são entregues aos Diretores apenas durante a instalação da Reunião Deliberativa.`
+        },
+        correct: 'B',
+        explanation: `Conforme o Regimento Interno comentado da ANPD (Art. 46), a pauta é publicada no sítio com 3 dias úteis de antecedência, com voto e documentos enviados aos Diretores. O prazo pode ser dispensado em urgência devidamente motivada, a critério do Diretor-Presidente, que pode delegar a inclusão em pauta à Secretaria-Executiva (SE). A instalação exige maioria absoluta.`,
+        tags: ['anpd', 'regimento-interno', 'pauta', 'art-46']
+      },
+      {
+        id: 'Q-002',
+        disciplineId: 'regimento-anpd',
+        type: 'tf',
+        difficulty: 'facil',
+        source: 'Regimento Interno da ANPD (Incisos I a IV)',
+        prompt: `Compete à estrutura técnica da ANPD elaborar guias e recomendações, proposições normativas, orientações e procedimentos simplificados nos termos da Lei nº 13.709/2018, a serem submetidos à aprovação pelo Conselho Diretor, bem como propor ao Conselho Diretor a fixação de interpretação sobre a legislação de proteção de dados pessoais e sobre os casos omissos.`,
+        options: {
+          C: `Certo`,
+          E: `Errado`
+        },
+        correct: 'C',
+        explanation: `Assertiva correta. Os incisos I a IV do Regimento Interno da ANPD preveem exatamente a proposição de diretrizes para a Política Nacional de Proteção de Dados Pessoais e da Privacidade, elaboração de guias/recomendações e proposições normativas para aprovação do Conselho Diretor, além da proposição de interpretação sobre a legislação, competências e casos omissos.`,
+        tags: ['anpd', 'competencias', 'conselho-diretor']
+      },
+      {
+        id: 'Q-003',
+        disciplineId: 'lgpd-encarregado',
+        type: 'mc',
+        difficulty: 'facil',
+        source: 'Guia da Atuação do Encarregado ANPD (Art. 41 LGPD e Art. 6º Regulamento)',
+        prompt: `De acordo com o Guia de Atuação do Encarregado da ANPD e o art. 41 da LGPD, quanto à obrigatoriedade de indicação do encarregado pelo tratamento de dados pessoais:`,
+        options: {
+          A: `Tanto o controlador quanto o operador são obrigados por lei a indicar encarregado formal.`,
+          B: `A indicação é facultativa para o controlador de pequeno porte e obrigatória para qualquer operador.`,
+          C: `O controlador deverá indicar encarregado pelo tratamento de dados pessoais; para o operador, essa indicação é facultativa e considerada política de boas práticas.`,
+          D: `A indicação do encarregado exige certificação internacional prévia emitida pela ANPD.`,
+          E: `Apenas órgãos do setor público estão dispensados de indicar encarregado.`
+        },
+        correct: 'C',
+        explanation: `Segundo a LGPD (art. 41) e o Guia da Atuação do Encarregado da ANPD (art. 6º do Regulamento sobre a atuação do encarregado), o controlador deverá indicar encarregado, enquanto para o operador a indicação é facultativa, sendo incentivada como política de boas práticas.`,
+        tags: ['lgpd', 'encarregado', 'controlador', 'operador']
+      },
+      {
+        id: 'Q-004',
+        disciplineId: 'lgpd-encarregado',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'LGPD Lei 13.709/2018 (Art. 5º, X e XVI) & Processo Resolução CD/ANPD nº 18/2024',
+        prompt: `Sobre os conceitos estruturantes da LGPD (Lei nº 13.709/2018) e os debates da Resolução CD/ANPD nº 18/2024, assinale a alternativa CORRETA:`,
+        options: {
+          A: `Tratamento restringe-se exclusivamente à coleta e ao armazenamento informatizado de dados sensíveis.`,
+          B: `Uso compartilhado de dados abrange comunicação, difusão, transferência internacional, interconexão de dados pessoais ou tratamento compartilhado de bancos de dados pessoais por órgãos públicos no cumprimento de competências legais, ou entre estes e entes privados com autorização específica.`,
+          C: `O encarregado no setor público possui exatamente as mesmas restrições de publicidade que o encarregado do setor privado, sem impacto dos princípios da moralidade e publicidade administrativas.`,
+          D: `A Resolução nº 18/2024 vedou que o agente de tratamento forneça recursos humanos ou administrativos ao encarregado.`,
+          E: `A eliminação de dados não é considerada operação de tratamento pelo art. 5º, X, da LGPD.`
+        },
+        correct: 'B',
+        explanation: `O art. 5º, XVI da LGPD define uso compartilhado de dados exatamente nos termos da alternativa B. Já o inciso X define tratamento de forma ampla (coleta, produção, recepção, classificação, utilização, acesso, reprodução, transmissão, distribuição, processamento, arquivamento, armazenamento, eliminação, avaliação etc.). Na consulta pública da Resolução nº 18/2024, destacou-se a necessidade de atender às solicitações razoáveis do encarregado quanto a recursos humanos, técnicos e administrativos (CP-581219).`,
+        tags: ['lgpd', 'tratamento', 'uso-compartilhado', 'resolucao-18']
+      },
+      {
+        id: 'Q-005',
+        disciplineId: 'lgpd-encarregado',
+        type: 'mc',
+        difficulty: 'dificil',
+        source: 'Proteção de Dados Pessoais: A Função e os Limites do Consentimento (Bruno Bioni)',
+        prompt: `No contexto das Privacy Enhancing Technologies (PETs) e estruturação de bancos de dados operacionais discutidos por Bruno Bioni, assinale a associação CORRETA:`,
+        options: {
+          A: `P3P (Platform for Privacy Preferences) e Lightbeam são protocolos de criptografia exclusiva de bancos relacionais MySQL.`,
+          B: `Em um banco de dados operacional, o núcleo principal (ex.: nome do cliente) denomina-se atributo, e os dados derivados (endereço, valor) denominam-se entidades.`,
+          C: `O Lightbeam revela graficamente ao usuário os atores envolvidos e trackers de terceiros, enquanto o P3P (W3C) permite ao navegador analisar automaticamente políticas de privacidade frente às preferências configuradas.`,
+          D: `Dados não relacionais (NoSQL) são obrigatoriamente organizados em tabelas rígidas com colunas e linhas fixas.`,
+          E: `Sistemas transacionais e ERPs eliminam totalmente a etapa humana prévia de estruturação dos dados.`
+        },
+        correct: 'C',
+        explanation: `Bruno Bioni destaca o P3P (desenvolvido pela W3C desde 2002) como mecanismo para o navegador verificar automaticamente a compatibilidade das políticas de privacidade com as preferências do usuário, e o Lightbeam como PET que exibe graficamente o fluxo de dados para trackers de terceiros. Em bancos operacionais, o núcleo (cliente) é a entidade, e os dados vinculados são atributos.`,
+        tags: ['pets', 'p3p', 'lightbeam', 'banco-operacional']
+      },
+      {
+        id: 'Q-006',
+        disciplineId: 'legislacao-regulacao',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'Lei nº 12.527/2011 (Lei de Acesso à Informação - LAI)',
+        prompt: `De acordo com os requisitos obrigatórios para os sítios eletrônicos previstos na Lei de Acesso à Informação (LAI - Lei nº 12.527/2011), os órgãos e entidades devem:`,
+        options: {
+          A: `Disponibilizar relatórios exclusivamente em formato PDF protegido por senha para preservar a integridade editorial.`,
+          B: `Possibilitar gravação de relatórios em diversos formatos eletrônicos, inclusive abertos e não proprietários (como planilhas e texto), além de acesso automatizado por sistemas externos em formatos abertos, estruturados e legíveis por máquina.`,
+          C: `Restringir a ferramenta de pesquisa apenas a usuários cadastrados via certificação digital.`,
+          D: `Ocultar os detalhes dos formatos utilizados na estruturação da informação por motivos de segurança.`,
+          E: `Priorizar formatos proprietários fechados para reduzir o tráfego de APIs externas.`
+        },
+        correct: 'B',
+        explanation: `Conforme os incisos I a IV da LAI (Lei nº 12.527/2011), os sítios devem conter ferramenta de pesquisa objetiva e clara, possibilitar gravação em formatos abertos e não proprietários, permitir acesso automatizado por sistemas externos em formatos abertos, estruturados e legíveis por máquina, e divulgar em detalhes os formatos utilizados.`,
+        tags: ['lai', 'dados-abertos', 'transparencia']
+      },
+      {
+        id: 'Q-007',
+        disciplineId: 'legislacao-regulacao',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'Manual AIR/ARR (ANTT / Better Evaluation apud Anvisa) & Lei nº 13.848/2019',
+        prompt: `No ciclo regulatório das agências reguladoras (Lei nº 13.848/2019 e Manual de AIR/Monitoramento/ARR), sobre os métodos quantitativos para análise de dados monitorados:`,
+        options: {
+          A: `A Análise de Impacto Regulatório (AIR) é realizada exclusivamente após a revogação de um ato normativo.`,
+          B: `Métodos estatísticos inferenciais não paramétricos, como o teste T, são aplicados apenas a dados que seguem distribuição normal.`,
+          C: `O teste qui-quadrado é um método inferencial não paramétrico para dados que não seguem distribuição normal, enquanto medidas de dispersão incluem intervalo (range) e desvio-padrão.`,
+          D: `Série histórica refere-se a uma única coleta pontual isolada sem repetição temporal.`,
+          E: `A análise combinada impede a utilização de dados secundários já existentes para subsidiar o monitoramento.`
+        },
+        correct: 'C',
+        explanation: `Segundo o Quadro 8 do Manual AIR/ARR (Better Evaluation apud Anvisa), métodos inferenciais não paramétricos (como o teste qui-quadrado) inferem conclusões de dados que não seguem distribuição normal; paramétricos (como o teste T) aplicam-se a dados que seguem parâmetros normais. Medidas de dispersão incluem intervalo (range) e desvio-padrão; série histórica é uma coleção de medidas repetidas ao longo do tempo.`,
+        tags: ['air', 'arr', 'estatistica', 'agencias-reguladoras']
+      },
+      {
+        id: 'Q-008',
+        disciplineId: 'legislacao-regulacao',
+        type: 'tf',
+        difficulty: 'medio',
+        source: 'Lei nº 14.133/2021 (Licitações) & Lei nº 8.112/1990',
+        prompt: `Na Lei nº 14.133/2021, a Administração poderá realizar diligências para aferir a exequibilidade das propostas; no caso de obras e serviços de engenharia e arquitetura, para avaliação da exequibilidade e de sobrepreço, consideram-se o preço global, os quantitativos e os preços unitários tidos como relevantes.`,
+        options: {
+          C: `Certo`,
+          E: `Errado`
+        },
+        correct: 'C',
+        explanation: `Assertiva correta, conforme §§ 2º e 3º do art. 59 da Lei nº 14.133/2021. Ademais, pela Lei nº 8.112/1990 (art. 84, § 2º), no deslocamento de servidor cujo cônjuge ou companheiro também seja servidor público (civil ou militar) de qualquer dos Poderes da União, Estados, DF ou Municípios, poderá haver exercício provisório em atividade compatível.`,
+        tags: ['licitacoes', '14133', 'exequibilidade', '8112']
+      },
+      {
+        id: 'Q-009',
+        disciplineId: 'legislacao-regulacao',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'Lei nº 15.211 (ECA Digital - Art. 5º) & CF/88 (Art. 166, § 11 - EC 126/2022)',
+        prompt: `Considerando a Lei nº 15.211 (proteção digital de crianças e adolescentes) e a Emenda Constitucional nº 126/2022 na Constituição Federal, assinale a afirmação CORRETA:`,
+        options: {
+          A: `Produtos ou serviços de TI apenas direcionados exclusivamente a adultos, mesmo que de acesso provável por crianças, estão isentos dos deveres de prevenção e proteção.`,
+          B: `Os produtos ou serviços de tecnologia da informação direcionados a crianças e adolescentes ou de acesso provável por eles devem observar deveres de prevenção, proteção, informação e segurança, em consonância com o CDC e o ECA.`,
+          C: `A EC nº 126/2022 tornou facultativa a execução orçamentária e financeira das emendas parlamentares individuais.`,
+          D: `A promoção da educação digital é incompatível com o princípio do melhor interesse da criança e do adolescente.`,
+          E: `O princípio da transparência não se aplica ao tratamento de dados pessoais de adolescentes.`
+        },
+        correct: 'B',
+        explanation: `O art. 5º da Lei nº 15.211 determina que produtos ou serviços de TI direcionados a crianças e a adolescentes ou de acesso provável por eles devem observar deveres de prevenção, proteção, informação e segurança previstos na Lei, no CDC (Lei 8.078/1990) e no ECA (Lei 8.069/1990), segundo o princípio do melhor interesse. Na CF/88 (art. 166, § 11, redação da EC 126/2022), a execução das programações oriundas de emendas individuais é obrigatória.`,
+        tags: ['eca-digital', '15211', 'constituicao', 'emendas']
+      },
+      {
+        id: 'Q-010',
+        disciplineId: 'ti-dados',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'LGPD Comentada & Edital ANPD (Bancos de Dados e Interoperabilidade)',
+        prompt: `Sobre integração de sistemas, interoperabilidade e bancos de dados abordados no Edital da ANPD e na literatura de proteção de dados:`,
+        options: {
+          A: `O uso de um SGBD relacional de código fechado, como o SQL Server, inviabiliza tecnicamente a interoperabilidade com outros sistemas.`,
+          B: `O ETL (Extract, Transform, Load) é uma interface síncrona exclusiva de navegador para renderizar HTML.`,
+          C: `Webservices são uma espécie mais ampla e ilimitada que APIs convencionais, dispensando padronização de requisição e resposta.`,
+          D: `Dados estruturados são organizados normalmente em tabelas com linhas e colunas, facilmente processados por SGBDs relacionais, enquanto APIs permitem que sistemas compartilhem funcionalidades e dados sem implementá-las no próprio código.`,
+          E: `A interoperabilidade exige que todos os sistemas utilizem exclusivamente bancos NoSQL sem esquema definido.`
+        },
+        correct: 'D',
+        explanation: `De acordo com o texto de interoperabilidade em "LGPD Comentada", dados estruturados são formatados em tabelas (linhas e colunas) facilmente processáveis por SGBDRs; APIs permitem compartilhar funcionalidades e dados entre sistemas (webservices operam na lógica requisição/resposta padronizada); ETL extrai, transforma e carrega pacotes de dados; e escolher um SGBDR de código fechado não inviabiliza a interoperabilidade.`,
+        tags: ['api', 'etl', 'sgbd', 'interoperabilidade', 'dados-estruturados']
+      },
+      {
+        id: 'Q-011',
+        disciplineId: 'ti-dados',
+        type: 'mc',
+        difficulty: 'dificil',
+        source: 'Edital ANPD (Análise de Malware, Engenharia de Dados e IA)',
+        prompt: `Conforme os tópicos técnicos do Edital ANPD (Segurança, Programação e IA), assinale a alternativa CORRETA:`,
+        options: {
+          A: `Sandboxing é uma técnica exclusivamente de análise estática que não executa o código malicioso.`,
+          B: `Malware fileless opera inteiramente em memória sem gravar artefatos tradicionais executáveis em disco, enquanto ransomware sequestra/criptografa dados exigindo resgate.`,
+          C: `SonarQube é um compilador da linguagem Assembly utilizado apenas para engenharia reversa dinâmica.`,
+          D: `Aprendizado por reforço e aprendizado supervisionado são sinônimos de bancos de dados multidimensionais.`,
+          E: `Em Python 3, o vazamento de informação (data leakage) na preparação de dados é desejável para aumentar a generalização do modelo.`
+        },
+        correct: 'B',
+        explanation: `O edital ANPD cobre taxonomia de malware (vírus, keylogger, trojan, spyware, backdoor, worms, rootkit, adware, fileless, ransomware e polimórfico), análise dinâmica (sandboxing — que executa em ambiente isolado) e estática, qualidade estática de código-fonte com SonarQube, e prevenção de vazamento de informação (data leakage) na preparação de dados em Python 3.`,
+        tags: ['malware', 'sandboxing', 'sonarqube', 'ia', 'python']
+      },
+      {
+        id: 'Q-012',
+        disciplineId: 'portugues-redacao',
+        type: 'mc',
+        difficulty: 'medio',
+        source: 'Português Para Concursos - Renato Aquino (Questão 750 - FUVEST-SP)',
+        prompt: `Observe o trecho: "Quanto a mim, se vos disser que li o bilhete três ou quatro vezes, naquele dia, acreditai-o, que é verdade; se vos disser mais que o reli no dia seguinte, antes e depois do almoço, podeis crê-lo, é a realidade pura. Mas se vos disser a comoção que tive, duvidai um pouco da asserção, e não a aceiteis sem provas." Mudando o tratamento para a 3ª pessoa do plural, as expressões destacadas passam a ser:`,
+        options: {
+          A: `lhes disser; acreditem-no; podem crê-lo; duvidem; não a aceitem`,
+          B: `lhes disserem; acreditem-lo; podem crê-lo; duvidam; não a aceitam`,
+          C: `lhe disser; acreditam-no; podem crer-lhe; duvidam; não a aceitam`,
+          D: `lhe disserem; acreditam-no; possam crê-lo; duvidassem; não a aceiteis`,
+          E: `lhes disser; acreditem-o; podem crê-lo; duvidem; não lhe aceitem`
+        },
+        correct: 'A',
+        explanation: `Na transposição de "vós" para "vocês" (3ª pessoa do plural): "vos" (objeto indireto plural) → "lhes", mantendo o sujeito de "disser" na 1ª pessoa do singular ("eu lhes disser"); "acreditai-o" (imperativo afirmativo) → "acreditem-no" (verbo terminado em som nasal "m" exige "no"); "podeis crê-lo" → "podem crê-lo"; "duvidai" → "duvidem"; "não a aceiteis" → "não a aceitem".`,
+        tags: ['portugues', 'pronomes', 'imperativo', 'colocacao-pronominal']
+      },
+      {
+        id: 'Q-013',
+        disciplineId: 'portugues-redacao',
+        type: 'mc',
+        difficulty: 'facil',
+        source: 'Português Para Concursos - Renato Aquino (Questões 752 e 738)',
+        prompt: `Assinale a única palavra abaixo que NÃO possui o mesmo radical de "amiga" (conforme questão 752 de Renato Aquino), considerando a morfologia da língua portuguesa:`,
+        options: {
+          A: `amigável`,
+          B: `amoral`,
+          C: `amável`,
+          D: `desamor`,
+          E: `inimigo`
+        },
+        correct: 'B',
+        explanation: `Todas as palavras "amigável", "amável", "desamor" e "inimigo" (de in + amicus, por evolução fonética) ligam-se ao radical de amar/amigo (am-/amig-). Já "amoral" é formada pelo prefixo de negação "a-" + o radical "moral" (que não tem relação com amizade/amor).`,
+        tags: ['portugues', 'morfologia', 'radical']
+      },
+      {
+        id: 'Q-014',
+        disciplineId: 'rlm',
+        type: 'tf',
+        difficulty: 'medio',
+        source: 'Raciocínio Lógico e Matemática - Fabricio Mariano (Cespe/UnB Serpro Q73)',
+        prompt: `Julgue o item a seguir com base na lógica proposicional: A proposição composta (A ∧ B) ∧ (¬A ∨ B) é uma tautologia.`,
+        options: {
+          C: `Certo`,
+          E: `Errado`
+        },
+        correct: 'E',
+        explanation: `Errado. Uma tautologia é verdadeira para TODAS as valorações possíveis. Basta tomar A = F e B = F: então (A ∧ B) é F, logo a conjunção principal (A ∧ B) ∧ (¬A ∨ B) resulta em Falso. Como pode assumir valor F, não é tautologia (é uma contingência).`,
+        tags: ['rlm', 'logica-proposicional', 'tautologia', 'cespe']
+      },
+      {
+        id: 'Q-015',
+        disciplineId: 'rlm',
+        type: 'tf',
+        difficulty: 'dificil',
+        source: 'Raciocínio Lógico e Matemática - Fabricio Mariano (Cespe/UnB TRT-17ª Q115)',
+        prompt: `Se, em determinado tribunal, há 54 juízes de 1º grau, entre titulares e substitutos, então a quantidade de comissões distintas que poderão ser formadas por 5 desses juízes, das quais os dois mais antigos no tribunal participem obrigatoriamente, será igual a 35.100.`,
+        options: {
+          C: `Certo`,
+          E: `Errado`
+        },
+        correct: 'E',
+        explanation: `Errado. Se os 2 juízes mais antigos participam obrigatoriamente, restam 54 - 2 = 52 juízes para preencher as 5 - 2 = 3 vagas restantes da comissão. Como a ordem não importa, calculamos C(52, 3) = (52 × 51 × 50) / (3 × 2 × 1) = 52 × 17 × 25 = 22.100 comissões distintas, e não 35.100.`,
+        tags: ['rlm', 'combinatoria', 'cespe']
+      }
+    ];
+
+    const DEFAULT_SUPABASE_CONFIG = {
+      projectHost: 'projeto-estudos.supabase.co',
+      anonKey: '',
+      schema: 'public',
+      grafanaInterval: '1d',
+      validated: false
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PERSISTENCE (notebookAppApi)
+    // =========================================================================
+    let appState = {
+      activeView: 'analytics',
+      activeArchTab: 'sql',
+      disciplines: JSON.parse(JSON.stringify(INITIAL_DISCIPLINES)),
+      questions: JSON.parse(JSON.stringify(INITIAL_QUESTIONS)),
+      attempts: [], // { id, questionId, disciplineId, selected, isCorrect, timeSec, answeredAt }
+      supabaseConfig: JSON.parse(JSON.stringify(DEFAULT_SUPABASE_CONFIG))
+    };
+
+    let studySession = {
+      queueIds: [],
+      currentIndex: 0,
+      selectedOption: null,
+      submitted: false,
+      questionStartMs: Date.now(),
+      timerHandle: null
+    };
+
+    let chartInstances = {
+      ts: null,
+      radar: null,
+      acc: null,
+      bank: null
+    };
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (err) {
+        showBanner(`Erro ao persistir estado no sandbox: ${err.message}`, 'error');
+      }
+    }
+
+    // Read CSS custom properties so ECharts stays 100% bound to :root tokens
+    function getThemeTokens() {
+      const styles = getComputedStyle(document.documentElement);
+      const read = (name) => styles.getPropertyValue(name).trim();
+      return {
+        bg: read('--background'),
+        surface: read('--surface-container'),
+        onSurface: read('--on-surface'),
+        onSurfaceVariant: read('--on-surface-variant'),
+        outline: read('--outline'),
+        outlineVariant: read('--outline-variant'),
+        primary: read('--primary'),
+        tertiary: read('--tertiary'),
+        data1: read('--data-1'),
+        data2: read('--data-2'),
+        data3: read('--data-3'),
+        data4: read('--data-4'),
+        dataContext: read('--data-context'),
+        fontLabel: read('--font-label'),
+        fontHeadline: read('--font-headline')
+      };
+    }
+
+    // =========================================================================
+    // 3. NAVIGATION & BANNERS
+    // =========================================================================
+    function switchView(viewId) {
+      appState.activeView = viewId;
+      const views = ['analytics', 'study', 'admin', 'architecture'];
+      views.forEach((v) => {
+        const viewEl = document.getElementById(`view-${v}`);
+        const navEl = document.getElementById(`nav-${v}`);
+        if (viewEl) viewEl.classList.toggle('is-active', v === viewId);
+        if (navEl) navEl.classList.toggle('is-active', v === viewId);
+      });
+
+      if (viewId === 'analytics') {
+        requestAnimationFrame(() => {
+          renderAnalytics();
+          resizeAllCharts();
+        });
+      } else if (viewId === 'study') {
+        startStudyTimer();
+        renderStudyView();
+      } else if (viewId === 'admin') {
+        renderAdminView();
+      } else if (viewId === 'architecture') {
+        renderArchitectureView();
+      }
+
+      persistState();
+    }
+
+    function showBanner(message, variant) {
+      const banner = document.getElementById('global-banner');
+      const text = document.getElementById('global-banner-text');
+      if (!banner || !text) return;
+      text.textContent = message;
+      banner.classList.remove('is-success', 'is-error');
+      if (variant === 'success') banner.classList.add('is-success');
+      if (variant === 'error') banner.classList.add('is-error');
+      banner.classList.add('is-visible');
+    }
+
+    function hideBanner() {
+      const banner = document.getElementById('global-banner');
+      if (banner) banner.classList.remove('is-visible');
+    }
+
+    function refreshLucideIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // 4. STATISTICAL COMPUTATION ENGINE
+    // =========================================================================
+    function computeDescriptiveStats(values) {
+      if (!values || values.length === 0) {
+        return { mean: null, median: null, stdDev: null };
+      }
+      const sorted = [...values].sort((a, b) => a - b);
+      const n = sorted.length;
+      const sum = sorted.reduce((acc, v) => acc + v, 0);
+      const mean = sum / n;
+      const median = n % 2 === 1
+        ? sorted[(n - 1) / 2]
+        : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+      const variance = sorted.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / n;
+      const stdDev = Math.sqrt(variance);
+      return { mean, median, stdDev };
+    }
+
+    function getDisciplineMap() {
+      const map = {};
+      appState.disciplines.forEach((d) => { map[d.id] = d; });
+      return map;
+    }
+
+    function computePlatformMetrics(filterDisciplineId = 'all') {
+      const discMap = getDisciplineMap();
+      const filteredQuestions = filterDisciplineId === 'all'
+        ? appState.questions
+        : appState.questions.filter((q) => q.disciplineId === filterDisciplineId);
+
+      const filteredAttempts = filterDisciplineId === 'all'
+        ? appState.attempts
+        : appState.attempts.filter((a) => a.disciplineId === filterDisciplineId);
+
+      const totalQuestions = filteredQuestions.length;
+      const totalAttempts = filteredAttempts.length;
+      const correctCount = filteredAttempts.filter((a) => a.isCorrect).length;
+      const accuracy = totalAttempts > 0 ? (correctCount / totalAttempts) * 100 : null;
+      const uniquePracticed = new Set(filteredAttempts.map((a) => a.questionId)).size;
+      const coveragePct = totalQuestions > 0 ? (uniquePracticed / totalQuestions) * 100 : 0;
+
+      const timeValues = filteredAttempts.map((a) => Number(a.timeSec) || 0).filter((t) => t > 0);
+      const timeStats = computeDescriptiveStats(timeValues);
+
+      // Per-discipline breakdown
+      const perDiscipline = appState.disciplines
+        .filter((d) => filterDisciplineId === 'all' || d.id === filterDisciplineId)
+        .map((d) => {
+          const qs = appState.questions.filter((q) => q.disciplineId === d.id);
+          const atts = appState.attempts.filter((a) => a.disciplineId === d.id);
+          const hits = atts.filter((a) => a.isCorrect).length;
+          const acc = atts.length > 0 ? (hits / atts.length) * 100 : null;
+          const ts = computeDescriptiveStats(atts.map((a) => Number(a.timeSec) || 0).filter((t) => t > 0));
+          const easy = qs.filter((q) => q.difficulty === 'facil').length;
+          const medium = qs.filter((q) => q.difficulty === 'medio').length;
+          const hard = qs.filter((q) => q.difficulty === 'dificil').length;
+
+          return {
+            id: d.id,
+            name: d.name,
+            target: Number(d.target) || 75,
+            questionCount: qs.length,
+            easy,
+            medium,
+            hard,
+            attemptsCount: atts.length,
+            correctCount: hits,
+            accuracy: acc,
+            timeMean: ts.mean,
+            timeMedian: ts.median,
+            timeStdDev: ts.stdDev
+          };
+        });
+
+      // Time series grouped by date (YYYY-MM-DD)
+      const byDay = {};
+      filteredAttempts.forEach((a) => {
+        const dayKey = (a.answeredAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+        if (!byDay[dayKey]) {
+          byDay[dayKey] = { date: dayKey, total: 0, correct: 0, timeSum: 0 };
+        }
+        byDay[dayKey].total += 1;
+        if (a.isCorrect) byDay[dayKey].correct += 1;
+        byDay[dayKey].timeSum += Number(a.timeSec) || 0;
+      });
+
+      const timeSeries = Object.values(byDay)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((row) => ({
+          date: row.date,
+          total: row.total,
+          accuracy: Number(((row.correct / row.total) * 100).toFixed(1)),
+          avgTime: Number((row.timeSum / row.total).toFixed(1))
+        }));
+
+      return {
+        totalQuestions,
+        totalAttempts,
+        correctCount,
+        accuracy,
+        coveragePct,
+        timeStats,
+        perDiscipline,
+        timeSeries,
+        discMap
+      };
+    }
+
+    function renderKPIs() {
+      const m = computePlatformMetrics('all');
+      const elQ = document.getElementById('kpi-total-questions');
+      const elDisc = document.getElementById('kpi-disciplines-count');
+      const elAtt = document.getElementById('kpi-total-attempts');
+      const elCov = document.getElementById('kpi-coverage-pct');
+      const elAcc = document.getElementById('kpi-accuracy');
+      const elAccStat = document.getElementById('kpi-accuracy-status');
+      const elAvgT = document.getElementById('kpi-avg-time');
+      const elStdT = document.getElementById('kpi-std-time');
+      const elDbMode = document.getElementById('kpi-db-mode');
+      const elDbTarget = document.getElementById('kpi-db-target');
+
+      if (elQ) elQ.textContent = String(m.totalQuestions);
+      if (elDisc) elDisc.textContent = `${appState.disciplines.length} disciplinas ativas`;
+      if (elAtt) elAtt.textContent = String(m.totalAttempts);
+      if (elCov) elCov.textContent = `${m.coveragePct.toFixed(0)}% do banco praticado`;
+
+      if (elAcc) elAcc.textContent = m.accuracy !== null ? `${m.accuracy.toFixed(1)}%` : '—';
+      if (elAccStat) {
+        elAccStat.classList.remove('is-positive', 'is-warning');
+        if (m.accuracy === null) {
+          elAccStat.textContent = `Aguardando resoluções`;
+        } else if (m.accuracy >= 75) {
+          elAccStat.classList.add('is-positive');
+          elAccStat.textContent = `Acima da meta de corte (75%)`;
+        } else {
+          elAccStat.classList.add('is-warning');
+          elAccStat.textContent = `Abaixo da meta (75%) — revisar erros`;
+        }
+      }
+
+      if (elAvgT) {
+        elAvgT.textContent = m.timeStats.mean !== null ? `${m.timeStats.mean.toFixed(1)}s` : '—';
+      }
+      if (elStdT) {
+        elStdT.textContent = m.timeStats.stdDev !== null
+          ? `Mediana: ${m.timeStats.median.toFixed(1)}s · DP: ${m.timeStats.stdDev.toFixed(1)}s`
+          : `Desvio-padrão: —`;
+      }
+
+      if (elDbMode) {
+        elDbMode.textContent = appState.supabaseConfig.validated ? 'Supabase Configurado' : 'Sandbox Local';
+      }
+      if (elDbTarget) {
+        elDbTarget.textContent = `Host: ${appState.supabaseConfig.projectHost} (${appState.supabaseConfig.schema})`;
+      }
+    }
+
+    // =========================================================================
+    // 5. ANALYTICS & GRAFANA ECHARTS PANELS
+    // =========================================================================
+    function populateDisciplineDropdowns() {
+      const selects = [
+        { id: 'analytics-discipline-filter', includeAll: true, allLabel: 'Todas as disciplinas' },
+        { id: 'study-filter-discipline', includeAll: true, allLabel: 'Todas as disciplinas' },
+        { id: 'admin-filter-disc', includeAll: true, allLabel: 'Todas' },
+        { id: 'q-discipline', includeAll: false }
+      ];
+
+      selects.forEach((cfg) => {
+        const el = document.getElementById(cfg.id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = '';
+        if (cfg.includeAll) {
+          const optAll = document.createElement('option');
+          optAll.value = 'all';
+          optAll.textContent = cfg.allLabel;
+          el.appendChild(optAll);
+        }
+        appState.disciplines.forEach((d) => {
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.textContent = d.name;
+          el.appendChild(opt);
+        });
+        if (prev && Array.from(el.options).some((o) => o.value === prev)) {
+          el.value = prev;
+        }
+      });
+    }
+
+    function ensureChart(key, domId) {
+      const el = document.getElementById(domId);
+      if (!el || !window.echarts) return null;
+      if (!chartInstances[key]) {
+        chartInstances[key] = window.echarts.init(el);
+      }
+      return chartInstances[key];
+    }
+
+    function resizeAllCharts() {
+      Object.values(chartInstances).forEach((inst) => {
+        if (inst && typeof inst.resize === 'function') inst.resize();
+      });
+    }
+
+    function toggleGrafanaDrawer(drawerId) {
+      const el = document.getElementById(drawerId);
+      if (el) el.classList.toggle('is-open');
+    }
+
+    function renderGrafanaSQLSnippets() {
+      const schema = appState.supabaseConfig.schema || 'public';
+      const interval = appState.supabaseConfig.grafanaInterval || '1d';
+
+      const sqlTs = document.getElementById('sql-ts');
+      if (sqlTs) {
+        sqlTs.textContent = `-- Grafana Time Series Panel (PostgreSQL Data Source)\nSELECT\n  $__timeGroup(ua.answered_at, '${interval}') AS "time",\n  ROUND(100.0 * SUM(CASE WHEN ua.is_correct THEN 1 ELSE 0 END) / COUNT(*), 1) AS "Acuracia (%)",\n  ROUND(AVG(ua.time_sec)::numeric, 1) AS "Tempo Medio (s)"\nFROM ${schema}.user_answers ua\nWHERE $__timeFilter(ua.answered_at)\nGROUP BY 1\nORDER BY 1 ASC;`;
+      }
+
+      const sqlRadar = document.getElementById('sql-radar');
+      if (sqlRadar) {
+        sqlRadar.textContent = `-- Grafana Stat / Gauge por Disciplina\nSELECT\n  d.name AS metric,\n  COALESCE(ROUND(100.0 * SUM(CASE WHEN ua.is_correct THEN 1 ELSE 0 END) / NULLIF(COUNT(ua.id), 0), 1), 0) AS valor,\n  d.target_accuracy AS meta\nFROM ${schema}.disciplines d\nLEFT JOIN ${schema}.user_answers ua ON ua.discipline_id = d.id\nGROUP BY d.id, d.name, d.target_accuracy\nORDER BY d.name;`;
+      }
+
+      const sqlAcc = document.getElementById('sql-acc');
+      if (sqlAcc) {
+        sqlAcc.textContent = `-- Grafana Bar Chart: Acuracia vs Volume\nSELECT\n  d.name AS "Disciplina",\n  COUNT(ua.id) AS "Respostas",\n  COALESCE(ROUND(100.0 * AVG(CASE WHEN ua.is_correct THEN 1 ELSE 0 END), 1), 0) AS "Acuracia (%)"\nFROM ${schema}.disciplines d\nLEFT JOIN ${schema}.user_answers ua ON ua.discipline_id = d.id\nGROUP BY d.id, d.name\nORDER BY "Acuracia (%)" DESC;`;
+      }
+
+      const sqlBank = document.getElementById('sql-bank');
+      if (sqlBank) {
+        sqlBank.textContent = `-- Grafana Stacked Bar: Inventario do Banco de Questoes\nSELECT\n  d.name AS "Disciplina",\n  COUNT(*) FILTER (WHERE q.difficulty = 'facil') AS "Facil",\n  COUNT(*) FILTER (WHERE q.difficulty = 'medio') AS "Medio",\n  COUNT(*) FILTER (WHERE q.difficulty = 'dificil') AS "Dificil"\nFROM ${schema}.disciplines d\nLEFT JOIN ${schema}.questions q ON q.discipline_id = d.id\nGROUP BY d.id, d.name\nORDER BY d.name;`;
+      }
+    }
+
+    function renderAnalytics() {
+      populateDisciplineDropdowns();
+      renderKPIs();
+      renderGrafanaSQLSnippets();
+
+      const filterEl = document.getElementById('analytics-discipline-filter');
+      const filterId = filterEl ? filterEl.value : 'all';
+      const m = computePlatformMetrics(filterId);
+      const t = getThemeTokens();
+
+      const emptyNotice = document.getElementById('analytics-empty-notice');
+      if (emptyNotice) {
+        emptyNotice.style.display = m.totalAttempts === 0 ? 'block' : 'none';
+      }
+
+      // 1. Time Series Chart
+      const chartTs = ensureChart('ts', 'chart-timeseries');
+      if (chartTs) {
+        const dates = m.timeSeries.map((r) => r.date);
+        const accSeries = m.timeSeries.map((r) => r.accuracy);
+        const timeSeries = m.timeSeries.map((r) => r.avgTime);
+
+        chartTs.setOption({
+          backgroundColor: 'transparent',
+          tooltip: {
+            trigger: 'axis',
+            backgroundColor: t.surface,
+            borderColor: t.outline,
+            textStyle: { color: t.onSurface, fontFamily: t.fontLabel, fontSize: 12 }
+          },
+          legend: {
+            data: ['Acurácia (%)', 'Tempo Médio (s)'],
+            top: 4,
+            textStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+          },
+          grid: { left: 48, right: 48, top: 44, bottom: 32 },
+          xAxis: {
+            type: 'category',
+            data: dates.length ? dates : ['Sem registros'],
+            axisLine: { lineStyle: { color: t.outlineVariant } },
+            axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+          },
+          yAxis: [
+            {
+              type: 'value',
+              name: '%',
+              min: 0,
+              max: 100,
+              nameTextStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel },
+              splitLine: { lineStyle: { color: t.outlineVariant } },
+              axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel }
+            },
+            {
+              type: 'value',
+              name: 's',
+              min: 0,
+              nameTextStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel },
+              splitLine: { show: false },
+              axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel }
+            }
+          ],
+          series: [
+            {
+              name: 'Acurácia (%)',
+              type: 'line',
+              smooth: true,
+              data: accSeries.length ? accSeries : [0],
+              lineStyle: { width: 2.5, color: t.data1 },
+              itemStyle: { color: t.data1 },
+              areaStyle: { color: t.data1, opacity: 0.12 }
+            },
+            {
+              name: 'Tempo Médio (s)',
+              type: 'line',
+              yAxisIndex: 1,
+              smooth: true,
+              data: timeSeries.length ? timeSeries : [0],
+              lineStyle: { width: 2, type: 'dashed', color: t.data3 },
+              itemStyle: { color: t.data3 }
+            }
+          ]
+        }, true);
+      }
+
+      // 2. Radar / Readiness Chart
+      const chartRadar = ensureChart('radar', 'chart-readiness-radar');
+      if (chartRadar) {
+        const indicators = m.perDiscipline.map((d) => ({
+          name: d.name.length > 18 ? `${d.name.slice(0, 17)}…` : d.name,
+          max: 100
+        }));
+        const actualVals = m.perDiscipline.map((d) => d.accuracy !== null ? Number(d.accuracy.toFixed(1)) : 0);
+        const targetVals = m.perDiscipline.map((d) => d.target);
+
+        if (indicators.length >= 3) {
+          chartRadar.setOption({
+            backgroundColor: 'transparent',
+            tooltip: {
+              backgroundColor: t.surface,
+              borderColor: t.outline,
+              textStyle: { color: t.onSurface, fontFamily: t.fontLabel, fontSize: 12 }
+            },
+            legend: {
+              data: ['Acurácia Atual (%)', 'Meta (%)'],
+              top: 4,
+              textStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+            },
+            radar: {
+              indicator: indicators,
+              radius: '62%',
+              center: ['50%', '55%'],
+              axisName: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 10 },
+              splitLine: { lineStyle: { color: t.outlineVariant } },
+              splitArea: { show: false },
+              axisLine: { lineStyle: { color: t.outlineVariant } }
+            },
+            series: [
+              {
+                type: 'radar',
+                data: [
+                  {
+                    value: actualVals,
+                    name: 'Acurácia Atual (%)',
+                    lineStyle: { color: t.data1, width: 2 },
+                    itemStyle: { color: t.data1 },
+                    areaStyle: { color: t.data1, opacity: 0.2 }
+                  },
+                  {
+                    value: targetVals,
+                    name: 'Meta (%)',
+                    lineStyle: { color: t.data2, width: 1.5, type: 'dashed' },
+                    itemStyle: { color: t.data2 },
+                    areaStyle: { color: t.data2, opacity: 0.06 }
+                  }
+                ]
+              }
+            ]
+          }, true);
+        } else {
+          const single = m.perDiscipline[0] || { name: 'Geral', accuracy: 0, target: 75 };
+          chartRadar.setOption({
+            backgroundColor: 'transparent',
+            series: [
+              {
+                type: 'gauge',
+                min: 0,
+                max: 100,
+                progress: { show: true, width: 14, itemStyle: { color: t.data1 } },
+                axisLine: { lineStyle: { width: 14, color: [[1, t.outlineVariant]] } },
+                axisTick: { show: false },
+                splitLine: { length: 8, lineStyle: { color: t.outline } },
+                axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 10 },
+                detail: {
+                  valueAnimation: true,
+                  formatter: '{value}%',
+                  color: t.onSurface,
+                  fontFamily: t.fontHeadline,
+                  fontSize: 22
+                },
+                data: [{ value: single.accuracy !== null ? Number(single.accuracy.toFixed(1)) : 0, name: single.name }],
+                title: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+              }
+            ]
+          }, true);
+        }
+      }
+
+      // 3. Discipline Accuracy & Volume
+      const chartAcc = ensureChart('acc', 'chart-discipline-accuracy');
+      if (chartAcc) {
+        const names = m.perDiscipline.map((d) => d.name.length > 16 ? `${d.name.slice(0, 15)}…` : d.name);
+        const accs = m.perDiscipline.map((d) => d.accuracy !== null ? Number(d.accuracy.toFixed(1)) : 0);
+        const vols = m.perDiscipline.map((d) => d.attemptsCount);
+
+        chartAcc.setOption({
+          backgroundColor: 'transparent',
+          tooltip: {
+            trigger: 'axis',
+            backgroundColor: t.surface,
+            borderColor: t.outline,
+            textStyle: { color: t.onSurface, fontFamily: t.fontLabel, fontSize: 12 }
+          },
+          legend: {
+            data: ['Acurácia (%)', 'Respostas'],
+            top: 4,
+            textStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+          },
+          grid: { left: 46, right: 44, top: 44, bottom: 56 },
+          xAxis: {
+            type: 'category',
+            data: names,
+            axisLine: { lineStyle: { color: t.outlineVariant } },
+            axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 10, rotate: 18 }
+          },
+          yAxis: [
+            {
+              type: 'value',
+              min: 0,
+              max: 100,
+              splitLine: { lineStyle: { color: t.outlineVariant } },
+              axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, formatter: '{value}%' }
+            },
+            {
+              type: 'value',
+              min: 0,
+              splitLine: { show: false },
+              axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel }
+            }
+          ],
+          series: [
+            {
+              name: 'Acurácia (%)',
+              type: 'bar',
+              data: accs,
+              barMaxWidth: 28,
+              itemStyle: { color: t.data1, borderRadius: [3, 3, 0, 0] },
+              markLine: {
+                silent: true,
+                symbol: 'none',
+                lineStyle: { color: t.data2, type: 'dashed' },
+                label: { color: t.data2, fontFamily: t.fontLabel, formatter: 'Meta 75%' },
+                data: [{ yAxis: 75 }]
+              }
+            },
+            {
+              name: 'Respostas',
+              type: 'line',
+              yAxisIndex: 1,
+              data: vols,
+              lineStyle: { color: t.data4, width: 2 },
+              itemStyle: { color: t.data4 }
+            }
+          ]
+        }, true);
+      }
+
+      // 4. Question Bank Composition (Stacked Bar)
+      const chartBank = ensureChart('bank', 'chart-bank-coverage');
+      if (chartBank) {
+        const names = m.perDiscipline.map((d) => d.name.length > 16 ? `${d.name.slice(0, 15)}…` : d.name);
+        chartBank.setOption({
+          backgroundColor: 'transparent',
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            backgroundColor: t.surface,
+            borderColor: t.outline,
+            textStyle: { color: t.onSurface, fontFamily: t.fontLabel, fontSize: 12 }
+          },
+          legend: {
+            data: ['Fácil', 'Médio', 'Difícil'],
+            top: 4,
+            textStyle: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 11 }
+          },
+          grid: { left: 44, right: 20, top: 44, bottom: 56 },
+          xAxis: {
+            type: 'category',
+            data: names,
+            axisLine: { lineStyle: { color: t.outlineVariant } },
+            axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel, fontSize: 10, rotate: 18 }
+          },
+          yAxis: {
+            type: 'value',
+            minInterval: 1,
+            splitLine: { lineStyle: { color: t.outlineVariant } },
+            axisLabel: { color: t.onSurfaceVariant, fontFamily: t.fontLabel }
+          },
+          series: [
+            {
+              name: 'Fácil',
+              type: 'bar',
+              stack: 'total',
+              barMaxWidth: 30,
+              data: m.perDiscipline.map((d) => d.easy),
+              itemStyle: { color: t.data2 }
+            },
+            {
+              name: 'Médio',
+              type: 'bar',
+              stack: 'total',
+              barMaxWidth: 30,
+              data: m.perDiscipline.map((d) => d.medium),
+              itemStyle: { color: t.data1 }
+            },
+            {
+              name: 'Difícil',
+              type: 'bar',
+              stack: 'total',
+              barMaxWidth: 30,
+              data: m.perDiscipline.map((d) => d.hard),
+              itemStyle: { color: t.data4, borderRadius: [3, 3, 0, 0] }
+            }
+          ]
+        }, true);
+      }
+
+      // 5. Render Descriptive Stats Table
+      renderStatsTable(m.perDiscipline);
+    }
+
+    function renderStatsTable(rows) {
+      const tbody = document.getElementById('stats-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      rows.forEach((r) => {
+        const tr = document.createElement('tr');
+        let statusHTML = `<span class="status-chip is-cyan">Sem dados</span>`;
+        if (r.accuracy !== null) {
+          if (r.accuracy >= r.target) {
+            statusHTML = `<span class="status-chip">Na meta</span>`;
+          } else if (r.accuracy >= r.target - 15) {
+            statusHTML = `<span class="status-chip is-amber">Em evolução</span>`;
+          } else {
+            statusHTML = `<span class="status-chip is-error">Reforçar</span>`;
+          }
+        }
+
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td class="num-col">${r.questionCount}</td>
+          <td class="num-col">${r.attemptsCount}</td>
+          <td class="num-col">${r.correctCount}</td>
+          <td class="num-col">${r.accuracy !== null ? `${r.accuracy.toFixed(1)}%` : '—'}</td>
+          <td class="num-col">${r.target}%</td>
+          <td class="num-col">${r.timeMean !== null ? r.timeMean.toFixed(1) : '—'}</td>
+          <td class="num-col">${r.timeMedian !== null ? r.timeMedian.toFixed(1) : '—'}</td>
+          <td class="num-col">${r.timeStdDev !== null ? r.timeStdDev.toFixed(1) : '—'}</td>
+          <td>${statusHTML}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function loadBenchmarkDataset() {
+      const today = new Date();
+      const synthetic = [];
+      const sampleQuestions = appState.questions.slice(0, 15);
+      if (sampleQuestions.length === 0) {
+        showBanner(`Cadastre pelo menos uma questão antes de gerar dados de benchmark.`, 'error');
+        return;
+      }
+
+      // Generate 5 days of deterministic benchmark observations for Grafana visualization
+      for (let dayOffset = 4; dayOffset >= 0; dayOffset--) {
+        const d = new Date(today.getTime() - dayOffset * 86400000);
+        const isoDay = d.toISOString().slice(0, 10);
+        sampleQuestions.forEach((q, idx) => {
+          // Progressive improvement curve across days
+          const probThreshold = 0.55 + (4 - dayOffset) * 0.08;
+          const hash = ((idx + 1) * (dayOffset + 3) * 17) % 100;
+          const isCorrect = (hash / 100) < probThreshold;
+          const selected = isCorrect ? q.correct : Object.keys(q.options).find((k) => k !== q.correct) || q.correct;
+          const timeSec = 28 + ((idx * 7 + dayOffset * 5) % 42);
+          synthetic.push({
+            id: `BENCH-${dayOffset}-${idx}-${Date.now()}`,
+            questionId: q.id,
+            disciplineId: q.disciplineId,
+            selected,
+            isCorrect,
+            timeSec,
+            answeredAt: `${isoDay}T14:${String(10 + idx).padStart(2, '0')}:00.000Z`,
+            isBenchmark: true
+          });
+        });
+      }
+
+      appState.attempts = synthetic;
+      persistState();
+      renderAnalytics();
+      showBanner(`Benchmark sintético carregado (${synthetic.length} registros em 5 dias) para inspeção dos painéis Grafana.`, 'success');
+    }
+
+    function clearAttemptsWithConfirm(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = 'Clique novamente para zerar';
+        setTimeout(() => {
+          if (btn.dataset.armed === 'true') {
+            btn.dataset.armed = 'false';
+            btn.innerHTML = `<i data-lucide="trash-2" aria-hidden="true"></i> Zerar Métricas de Estudo`;
+            refreshLucideIcons();
+          }
+        }, 4000);
+        return;
+      }
+      btn.dataset.armed = 'false';
+      btn.innerHTML = `<i data-lucide="trash-2" aria-hidden="true"></i> Zerar Métricas de Estudo`;
+      refreshLucideIcons();
+      appState.attempts = [];
+      persistState();
+      renderAnalytics();
+      if (appState.activeView === 'study') renderStudyView();
+      showBanner(`Métricas de estudo zeradas com sucesso.`, 'success');
+    }
+
+    // =========================================================================
+    // 6. STUDY / EXAM SIMULATOR
+    // =========================================================================
+    function startStudyTimer() {
+      if (studySession.timerHandle) clearInterval(studySession.timerHandle);
+      studySession.questionStartMs = Date.now();
+      studySession.timerHandle = setInterval(() => {
+        const badge = document.getElementById('study-timer-badge');
+        if (!badge) return;
+        const sec = Math.max(0, Math.floor((Date.now() - studySession.questionStartMs) / 1000));
+        badge.textContent = `Tempo na questão: ${sec}s`;
+      }, 1000);
+    }
+
+    function applyStudyFilters() {
+      const disc = document.getElementById('study-filter-discipline')?.value || 'all';
+      const diff = document.getElementById('study-filter-difficulty')?.value || 'all';
+      const type = document.getElementById('study-filter-type')?.value || 'all';
+      const status = document.getElementById('study-filter-status')?.value || 'all';
+
+      const answeredIds = new Set(appState.attempts.map((a) => a.questionId));
+      const wrongIds = new Set(
+        appState.attempts
+          .filter((a) => !a.isCorrect)
+          .map((a) => a.questionId)
+      );
+
+      const matched = appState.questions.filter((q) => {
+        if (disc !== 'all' && q.disciplineId !== disc) return false;
+        if (diff !== 'all' && q.difficulty !== diff) return false;
+        if (type !== 'all' && q.type !== type) return false;
+        if (status === 'unanswered' && answeredIds.has(q.id)) return false;
+        if (status === 'wrong' && !wrongIds.has(q.id)) return false;
+        return true;
+      });
+
+      studySession.queueIds = matched.map((q) => q.id);
+      studySession.currentIndex = 0;
+      studySession.selectedOption = null;
+      studySession.submitted = false;
+      studySession.questionStartMs = Date.now();
+      renderStudyView();
+    }
+
+    function resetStudySessionFilter() {
+      const d = document.getElementById('study-filter-discipline');
+      const df = document.getElementById('study-filter-difficulty');
+      const tp = document.getElementById('study-filter-type');
+      const st = document.getElementById('study-filter-status');
+      if (d) d.value = 'all';
+      if (df) df.value = 'all';
+      if (tp) tp.value = 'all';
+      if (st) st.value = 'all';
+      applyStudyFilters();
+    }
+
+    function renderStudyView() {
+      populateDisciplineDropdowns();
+      if (studySession.queueIds.length === 0) {
+        const disc = document.getElementById('study-filter-discipline')?.value || 'all';
+        const diff = document.getElementById('study-filter-difficulty')?.value || 'all';
+        const type = document.getElementById('study-filter-type')?.value || 'all';
+        const status = document.getElementById('study-filter-status')?.value || 'all';
+        if (disc === 'all' && diff === 'all' && type === 'all' && status === 'all') {
+          studySession.queueIds = appState.questions.map((q) => q.id);
+        }
+      }
+
+      const container = document.getElementById('study-question-container');
+      const counterEl = document.getElementById('study-queue-counter');
+      const fillEl = document.getElementById('study-progress-fill');
+      const pillsEl = document.getElementById('study-queue-pills');
+      const logEl = document.getElementById('study-recent-log');
+      if (!container) return;
+
+      const total = studySession.queueIds.length;
+      if (total === 0) {
+        if (counterEl) counterEl.textContent = '0 / 0';
+        if (fillEl) fillEl.style.width = '0%';
+        if (pillsEl) pillsEl.innerHTML = '';
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>Nenhuma questão encontrada para os filtros selecionados.</strong>
+            <p class="subtitle">Ajuste os filtros acima ou cadastre novas questões no painel Admin.</p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="resetStudySessionFilter()">Mostrar todas as questões</button>
+          </div>
+        `;
+        renderRecentStudyLog(logEl);
+        return;
+      }
+
+      if (studySession.currentIndex >= total) studySession.currentIndex = 0;
+      const currentId = studySession.queueIds[studySession.currentIndex];
+      const q = appState.questions.find((item) => item.id === currentId);
+      if (!q) return;
+
+      const discMap = getDisciplineMap();
+      const discName = discMap[q.disciplineId]?.name || q.disciplineId;
+      const diffLabels = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
+      const diffChipClass = q.difficulty === 'facil' ? '' : (q.difficulty === 'dificil' ? 'is-error' : 'is-amber');
+
+      if (counterEl) counterEl.textContent = `${studySession.currentIndex + 1} / ${total}`;
+      if (fillEl) fillEl.style.width = `${(((studySession.currentIndex + 1) / total) * 100).toFixed(1)}%`;
+
+      // Queue quick pills
+      if (pillsEl) {
+        pillsEl.innerHTML = '';
+        studySession.queueIds.forEach((qid, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `btn btn-sm ${idx === studySession.currentIndex ? 'btn-primary' : 'btn-secondary'}`;
+          btn.textContent = String(idx + 1);
+          btn.onclick = () => jumpToStudyQuestion(idx);
+          pillsEl.appendChild(btn);
+        });
+      }
+
+      // Options list
+      const optionKeys = Object.keys(q.options);
+      const optionsHtml = optionKeys.map((key) => {
+        let cls = 'option-btn';
+        if (studySession.submitted) {
+          if (key === q.correct) cls += ' is-correct';
+          else if (key === studySession.selectedOption && key !== q.correct) cls += ' is-wrong';
+        } else if (studySession.selectedOption === key) {
+          cls += ' is-selected';
+        }
+        return `
+          <button type="button" class="${cls}" ${studySession.submitted ? 'disabled' : ''} onclick="selectStudyOption('${escapeAttr(key)}')">
+            <span class="option-key">${escapeHtml(key)}</span>
+            <span>${escapeHtml(q.options[key])}</span>
+          </button>
+        `;
+      }).join('');
+
+      let feedbackHtml = '';
+      if (studySession.submitted) {
+        const isHit = studySession.selectedOption === q.correct;
+        feedbackHtml = `
+          <div class="feedback-box ${isHit ? 'is-correct' : 'is-wrong'}">
+            <strong>${isHit ? 'Resposta Correta!' : `Resposta Incorreta — Gabarito Oficial: ${escapeHtml(q.correct)}`}</strong>
+            <p style="margin: 0;">${escapeHtml(q.explanation)}</p>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="inline-row" style="justify-content: space-between;">
+          <div class="inline-row">
+            <span class="status-chip is-cyan">${escapeHtml(q.id)}</span>
+            <span class="status-chip">${escapeHtml(discName)}</span>
+            <span class="status-chip ${diffChipClass}">${diffLabels[q.difficulty] || q.difficulty}</span>
+          </div>
+          <span class="data-label">${escapeHtml(q.source)}</span>
+        </div>
+
+        <div style="font-size: 1.0625rem; line-height: 1.65; color: var(--on-surface);">
+          ${escapeHtml(q.prompt)}
+        </div>
+
+        <div class="option-list">
+          ${optionsHtml}
+        </div>
+
+        ${feedbackHtml}
+
+        <div class="inline-row" style="justify-content: space-between; padding-top: var(--space-sm); border-top: var(--hairline);">
+          <div class="inline-row">
+            <button type="button" class="btn btn-secondary" ${studySession.currentIndex === 0 ? 'disabled' : ''} onclick="stepStudyQuestion(-1)">
+              Anterior
+            </button>
+            <button type="button" class="btn btn-secondary" ${studySession.currentIndex >= total - 1 ? 'disabled' : ''} onclick="stepStudyQuestion(1)">
+              Próxima
+            </button>
+          </div>
+          <div class="inline-row">
+            ${!studySession.submitted
+              ? `<button type="button" class="btn btn-primary" ${!studySession.selectedOption ? 'disabled' : ''} onclick="submitStudyAnswer()">Responder &amp; Registrar</button>`
+              : `<button type="button" class="btn btn-primary" onclick="stepStudyQuestion(1)">Avançar Questão</button>`
+            }
+          </div>
+        </div>
+      `;
+
+      renderRecentStudyLog(logEl);
+    }
+
+    function renderRecentStudyLog(logEl) {
+      if (!logEl) return;
+      const recent = [...appState.attempts].slice(-5).reverse();
+      if (recent.length === 0) {
+        logEl.innerHTML = `<span class="subtitle">Nenhuma resolução registrada nesta sessão.</span>`;
+        return;
+      }
+      logEl.innerHTML = recent.map((a) => `
+        <div class="well" style="padding: var(--space-sm) var(--space-md); display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm);">
+          <span class="mono-value">${escapeHtml(a.questionId)} (${escapeHtml(a.selected)})</span>
+          <span class="status-chip ${a.isCorrect ? '' : 'is-error'}">${a.isCorrect ? 'Acerto' : 'Erro'} · ${a.timeSec}s</span>
+        </div>
+      `).join('');
+    }
+
+    function selectStudyOption(key) {
+      if (studySession.submitted) return;
+      studySession.selectedOption = key;
+      renderStudyView();
+    }
+
+    function submitStudyAnswer() {
+      if (studySession.submitted || !studySession.selectedOption) return;
+      const qId = studySession.queueIds[studySession.currentIndex];
+      const q = appState.questions.find((item) => item.id === qId);
+      if (!q) return;
+
+      const elapsedSec = Math.max(1, Math.round((Date.now() - studySession.questionStartMs) / 1000));
+      const isCorrect = studySession.selectedOption === q.correct;
+
+      appState.attempts.push({
+        id: `ANS-${Date.now()}`,
+        questionId: q.id,
+        disciplineId: q.disciplineId,
+        selected: studySession.selectedOption,
+        isCorrect,
+        timeSec: elapsedSec,
+        answeredAt: new Date().toISOString()
+      });
+
+      studySession.submitted = true;
+      persistState();
+      renderKPIs();
+      renderStudyView();
+    }
+
+    function stepStudyQuestion(delta) {
+      const next = studySession.currentIndex + delta;
+      if (next < 0 || next >= studySession.queueIds.length) return;
+      studySession.currentIndex = next;
+      studySession.selectedOption = null;
+      studySession.submitted = false;
+      studySession.questionStartMs = Date.now();
+      renderStudyView();
+    }
+
+    function jumpToStudyQuestion(index) {
+      studySession.currentIndex = index;
+      studySession.selectedOption = null;
+      studySession.submitted = false;
+      studySession.questionStartMs = Date.now();
+      renderStudyView();
+    }
+
+    // =========================================================================
+    // 7. ADMIN PANEL (FULL CRUD FOR QUESTIONS & DISCIPLINES)
+    // =========================================================================
+    function renderAdminView() {
+      populateDisciplineDropdowns();
+      renderAdminOptionsEditor();
+      renderAdminCatalog();
+      renderAdminDisciplines();
+      refreshLucideIcons();
+    }
+
+    function renderAdminOptionsEditor(existingOptions, existingCorrect) {
+      const typeEl = document.getElementById('q-type');
+      const editorEl = document.getElementById('admin-options-editor');
+      const correctEl = document.getElementById('q-correct');
+      if (!typeEl || !editorEl || !correctEl) return;
+
+      const qType = typeEl.value;
+      const keys = qType === 'tf' ? ['C', 'E'] : ['A', 'B', 'C', 'D', 'E'];
+
+      // Preserve current typed values if switching/re-rendering
+      const currentVals = {};
+      keys.forEach((k) => {
+        const inp = document.getElementById(`q-opt-${k}`);
+        if (existingOptions && existingOptions[k] !== undefined) {
+          currentVals[k] = existingOptions[k];
+        } else if (inp) {
+          currentVals[k] = inp.value;
+        } else if (qType === 'tf') {
+          currentVals[k] = k === 'C' ? 'Certo' : 'Errado';
+        } else {
+          currentVals[k] = '';
+        }
+      });
+
+      editorEl.innerHTML = keys.map((k) => `
+        <div class="option-edit-row">
+          <span class="option-key">${k}</span>
+          <input id="q-opt-${k}" type="text" class="input" value="${escapeAttr(currentVals[k])}" placeholder="Texto da alternativa ${k}" required>
+        </div>
+      `).join('');
+
+      const prevCorrect = existingCorrect || correctEl.value;
+      correctEl.innerHTML = keys.map((k) => `<option value="${k}">${k}</option>`).join('');
+      if (keys.includes(prevCorrect)) correctEl.value = prevCorrect;
+    }
+
+    function saveQuestionFromForm(event) {
+      event.preventDefault();
+      const errEl = document.getElementById('admin-form-error');
+      if (errEl) errEl.textContent = '';
+
+      const id = document.getElementById('q-id')?.value.trim();
+      const disciplineId = document.getElementById('q-discipline')?.value;
+      const difficulty = document.getElementById('q-difficulty')?.value;
+      const type = document.getElementById('q-type')?.value;
+      const source = document.getElementById('q-source')?.value.trim();
+      const prompt = document.getElementById('q-prompt')?.value.trim();
+      const correct = document.getElementById('q-correct')?.value;
+      const explanation = document.getElementById('q-explanation')?.value.trim();
+      const tagsRaw = document.getElementById('q-tags')?.value || '';
+
+      const keys = type === 'tf' ? ['C', 'E'] : ['A', 'B', 'C', 'D', 'E'];
+      const options = {};
+      for (const k of keys) {
+        const val = document.getElementById(`q-opt-${k}`)?.value.trim();
+        if (!val) {
+          if (errEl) errEl.textContent = `Preencha a alternativa ${k}.`;
+          return;
+        }
+        options[k] = val;
+      }
+
+      if (!prompt || !source || !explanation || !disciplineId) {
+        if (errEl) errEl.textContent = `Preencha todos os campos obrigatórios (*).`;
+        return;
+      }
+
+      const tags = tagsRaw.split(',').map((t) => t.trim()).filter(Boolean);
+
+      if (id) {
+        // UPDATE
+        const idx = appState.questions.findIndex((q) => q.id === id);
+        if (idx !== -1) {
+          appState.questions[idx] = {
+            ...appState.questions[idx],
+            disciplineId,
+            difficulty,
+            type,
+            source,
+            prompt,
+            options,
+            correct,
+            explanation,
+            tags
+          };
+          showBanner(`Questão ${id} atualizada com sucesso.`, 'success');
+        }
+      } else {
+        // CREATE
+        const nextNum = appState.questions.length + 1;
+        const newId = `Q-${String(nextNum).padStart(3, '0')}-${String(Date.now()).slice(-3)}`;
+        appState.questions.unshift({
+          id: newId,
+          disciplineId,
+          difficulty,
+          type,
+          source,
+          prompt,
+          options,
+          correct,
+          explanation,
+          tags
+        });
+        showBanner(`Nova questão ${newId} criada e adicionada ao banco.`, 'success');
+      }
+
+      resetQuestionForm();
+      persistState();
+      renderKPIs();
+      renderAdminCatalog();
+      renderAdminDisciplines();
+      applyStudyFilters();
+    }
+
+    function editQuestion(qId) {
+      const q = appState.questions.find((item) => item.id === qId);
+      if (!q) return;
+
+      const titleEl = document.getElementById('admin-form-title');
+      if (titleEl) titleEl.textContent = `Editando Questão ${q.id}`;
+
+      const setVal = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = val;
+      };
+
+      setVal('q-id', q.id);
+      setVal('q-discipline', q.disciplineId);
+      setVal('q-difficulty', q.difficulty);
+      setVal('q-type', q.type);
+      setVal('q-source', q.source);
+      setVal('q-prompt', q.prompt);
+      setVal('q-explanation', q.explanation);
+      setVal('q-tags', (q.tags || []).join(', '));
+
+      renderAdminOptionsEditor(q.options, q.correct);
+      const saveBtn = document.getElementById('btn-save-question');
+      if (saveBtn) saveBtn.textContent = `Atualizar Questão ${q.id}`;
+
+      const formEl = document.getElementById('question-crud-form');
+      if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function duplicateQuestion(qId) {
+      const q = appState.questions.find((item) => item.id === qId);
+      if (!q) return;
+      const copy = clone(q);
+      copy.id = `Q-DUP-${String(Date.now()).slice(-4)}`;
+      copy.prompt = `[Cópia] ${copy.prompt}`;
+      appState.questions.unshift(copy);
+      persistState();
+      renderKPIs();
+      renderAdminCatalog();
+      renderAdminDisciplines();
+      showBanner(`Questão duplicada como ${copy.id}.`, 'success');
+    }
+
+    function deleteQuestionWithConfirm(btn, qId) {
+      if (!btn) return;
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = 'Confirmar?';
+        setTimeout(() => {
+          if (btn.dataset.armed === 'true') {
+            btn.dataset.armed = 'false';
+            btn.textContent = 'Excluir';
+          }
+        }, 3500);
+        return;
+      }
+      appState.questions = appState.questions.filter((q) => q.id !== qId);
+      appState.attempts = appState.attempts.filter((a) => a.questionId !== qId);
+      persistState();
+      renderKPIs();
+      renderAdminCatalog();
+      renderAdminDisciplines();
+      applyStudyFilters();
+      showBanner(`Questão ${qId} removida do banco.`, 'success');
+    }
+
+    function resetQuestionForm() {
+      const form = document.getElementById('question-crud-form');
+      if (form) form.reset();
+      const idEl = document.getElementById('q-id');
+      if (idEl) idEl.value = '';
+      const titleEl = document.getElementById('admin-form-title');
+      if (titleEl) titleEl.textContent = 'Nova Questão de Prova';
+      const saveBtn = document.getElementById('btn-save-question');
+      if (saveBtn) saveBtn.innerHTML = `<i data-lucide="save" aria-hidden="true"></i> Salvar Questão`;
+      const errEl = document.getElementById('admin-form-error');
+      if (errEl) errEl.textContent = '';
+      renderAdminOptionsEditor();
+      refreshLucideIcons();
+    }
+
+    function renderAdminCatalog() {
+      const tbody = document.getElementById('admin-questions-tbody');
+      const countBadge = document.getElementById('admin-count-badge');
+      const search = (document.getElementById('admin-search')?.value || '').toLowerCase().trim();
+      const discFilter = document.getElementById('admin-filter-disc')?.value || 'all';
+      if (!tbody) return;
+
+      const discMap = getDisciplineMap();
+      const filtered = appState.questions.filter((q) => {
+        if (discFilter !== 'all' && q.disciplineId !== discFilter) return false;
+        if (search) {
+          const hay = `${q.id} ${q.prompt} ${q.source} ${(q.tags || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      if (countBadge) countBadge.textContent = `${filtered.length} de ${appState.questions.length} questões`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6">Nenhuma questão corresponde ao filtro atual.</td></tr>`;
+        return;
+      }
+
+      const diffLabel = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
+      tbody.innerHTML = filtered.map((q) => `
+        <tr>
+          <td>
+            <div class="mono-value"><strong>${escapeHtml(q.id)}</strong></div>
+            <div style="font-size: 0.75rem; color: var(--on-surface-variant);">${escapeHtml(q.source)}</div>
+          </td>
+          <td>${escapeHtml(discMap[q.disciplineId]?.name || q.disciplineId)}</td>
+          <td style="max-width: 340px;">${escapeHtml(q.prompt.length > 110 ? `${q.prompt.slice(0, 108)}…` : q.prompt)}</td>
+          <td><span class="status-chip ${q.difficulty === 'facil' ? '' : (q.difficulty === 'dificil' ? 'is-error' : 'is-amber')}">${diffLabel[q.difficulty] || q.difficulty}</span></td>
+          <td class="mono-value"><strong>${escapeHtml(q.correct)}</strong></td>
+          <td>
+            <div class="inline-row">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="editQuestion('${escapeAttr(q.id)}')">Editar</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="duplicateQuestion('${escapeAttr(q.id)}')">Duplicar</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteQuestionWithConfirm(this, '${escapeAttr(q.id)}')">Excluir</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function slugify(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `disc-${Date.now()}`;
+    }
+
+    function saveDisciplineFromForm(event) {
+      event.preventDefault();
+      const idEl = document.getElementById('d-id');
+      const nameEl = document.getElementById('d-name');
+      const targetEl = document.getElementById('d-target');
+      const id = idEl?.value.trim();
+      const name = nameEl?.value.trim();
+      const target = Math.min(100, Math.max(10, Number(targetEl?.value) || 75));
+      if (!name) return;
+
+      if (id) {
+        const idx = appState.disciplines.findIndex((d) => d.id === id);
+        if (idx !== -1) {
+          appState.disciplines[idx].name = name;
+          appState.disciplines[idx].target = target;
+          showBanner(`Disciplina "${name}" atualizada.`, 'success');
+        }
+      } else {
+        let slug = slugify(name);
+        if (appState.disciplines.some((d) => d.id === slug)) {
+          slug = `${slug}-${String(Date.now()).slice(-3)}`;
+        }
+        appState.disciplines.push({ id: slug, name, target });
+        showBanner(`Disciplina "${name}" criada.`, 'success');
+      }
+
+      resetDisciplineForm();
+      persistState();
+      renderKPIs();
+      renderAdminView();
+    }
+
+    function editDiscipline(discId) {
+      const d = appState.disciplines.find((item) => item.id === discId);
+      if (!d) return;
+      const idEl = document.getElementById('d-id');
+      const nameEl = document.getElementById('d-name');
+      const targetEl = document.getElementById('d-target');
+      if (idEl) idEl.value = d.id;
+      if (nameEl) nameEl.value = d.name;
+      if (targetEl) targetEl.value = String(d.target);
+    }
+
+    function deleteDisciplineWithConfirm(btn, discId) {
+      const linked = appState.questions.filter((q) => q.disciplineId === discId).length;
+      if (linked > 0) {
+        showBanner(`Não é possível excluir: existem ${linked} questões vinculadas a esta disciplina. Reclassifique ou exclua as questões primeiro.`, 'error');
+        return;
+      }
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = 'Confirmar?';
+        setTimeout(() => {
+          if (btn.dataset.armed === 'true') {
+            btn.dataset.armed = 'false';
+            btn.textContent = 'Excluir';
+          }
+        }, 3500);
+        return;
+      }
+      appState.disciplines = appState.disciplines.filter((d) => d.id !== discId);
+      persistState();
+      renderKPIs();
+      renderAdminView();
+      showBanner(`Disciplina removida.`, 'success');
+    }
+
+    function resetDisciplineForm() {
+      const form = document.getElementById('discipline-crud-form');
+      if (form) form.reset();
+      const idEl = document.getElementById('d-id');
+      if (idEl) idEl.value = '';
+    }
+
+    function renderAdminDisciplines() {
+      const tbody = document.getElementById('admin-disciplines-tbody');
+      if (!tbody) return;
+
+      tbody.innerHTML = appState.disciplines.map((d) => {
+        const qCount = appState.questions.filter((q) => q.disciplineId === d.id).length;
+        return `
+          <tr>
+            <td class="mono-value">${escapeHtml(d.id)}</td>
+            <td><strong>${escapeHtml(d.name)}</strong></td>
+            <td class="num-col">${d.target}%</td>
+            <td class="num-col">${qCount}</td>
+            <td>
+              <div class="inline-row">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="editDiscipline('${escapeAttr(d.id)}')">Editar</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteDisciplineWithConfirm(this, '${escapeAttr(d.id)}')">Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function handleJSONImport(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (Array.isArray(parsed.questions) && Array.isArray(parsed.disciplines)) {
+            appState.disciplines = parsed.disciplines;
+            appState.questions = parsed.questions;
+            if (Array.isArray(parsed.attempts)) appState.attempts = parsed.attempts;
+            persistState();
+            renderKPIs();
+            renderAdminView();
+            showBanner(`Backup completo importado: ${parsed.questions.length} questões.`, 'success');
+          } else if (Array.isArray(parsed)) {
+            let added = 0;
+            parsed.forEach((item) => {
+              if (item.prompt && item.options && item.correct) {
+                appState.questions.unshift({
+                  id: item.id || `IMP-${Date.now()}-${added}`,
+                  disciplineId: item.disciplineId || appState.disciplines[0]?.id || 'regimento-anpd',
+                  type: item.type || 'mc',
+                  difficulty: item.difficulty || 'medio',
+                  source: item.source || 'Importação JSON',
+                  prompt: item.prompt,
+                  options: item.options,
+                  correct: item.correct,
+                  explanation: item.explanation || 'Sem comentário.',
+                  tags: Array.isArray(item.tags) ? item.tags : []
+                });
+                added += 1;
+              }
+            });
+            persistState();
+            renderKPIs();
+            renderAdminView();
+            showBanner(`${added} questões importadas com sucesso.`, 'success');
+          } else {
+            showBanner(`Formato JSON inválido. Envie um array de questões ou backup da plataforma.`, 'error');
+          }
+        } catch (err) {
+          showBanner(`Falha ao ler JSON: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function restoreDefaultBankWithConfirm(btn) {
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = 'Confirmar restauração?';
+        return;
+      }
+      btn.dataset.armed = 'false';
+      btn.textContent = 'Restaurar Banco Inicial das Fontes';
+      appState.disciplines = clone(INITIAL_DISCIPLINES);
+      appState.questions = clone(INITIAL_QUESTIONS);
+      persistState();
+      renderKPIs();
+      renderAdminView();
+      applyStudyFilters();
+      showBanner(`Banco inicial restaurado (${INITIAL_QUESTIONS.length} questões fundamentadas).`, 'success');
+    }
+
+    // =========================================================================
+    // 8. SUPABASE POSTGRESQL & TYPESCRIPT ARCHITECTURE BLUEPRINTS
+    // =========================================================================
+    function buildPostgresSchemaSQL() {
+      const schema = appState.supabaseConfig.schema || 'public';
+      return `-- =========================================================================
+-- SCHEMA SUPABASE (PostgreSQL) — PLATAFORMA DE ESTUDOS & TELEMETRIA GRAFANA
+-- =========================================================================
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- 1. Disciplinas / Módulos do Edital
+CREATE TABLE IF NOT EXISTS ${schema}.disciplines (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  target_accuracy NUMERIC(5,2) NOT NULL DEFAULT 75.00 CHECK (target_accuracy BETWEEN 10 AND 100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2. Banco de Questões (CRUD Admin)
+CREATE TABLE IF NOT EXISTS ${schema}.questions (
+  id TEXT PRIMARY KEY DEFAULT ('Q-' || SUBSTRING(gen_random_uuid()::text, 1, 8)),
+  discipline_id TEXT NOT NULL REFERENCES ${schema}.disciplines(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  question_type TEXT NOT NULL CHECK (question_type IN ('mc', 'tf')),
+  difficulty TEXT NOT NULL CHECK (difficulty IN ('facil', 'medio', 'dificil')),
+  source_ref TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  options JSONB NOT NULL,
+  correct_option TEXT NOT NULL,
+  explanation TEXT NOT NULL,
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_questions_discipline ON ${schema}.questions (discipline_id);
+CREATE INDEX IF NOT EXISTS idx_questions_difficulty ON ${schema}.questions (difficulty);
+CREATE INDEX IF NOT EXISTS idx_questions_tags ON ${schema}.questions USING GIN (tags);
+
+-- 3. Telemetria de Respostas (Alimenta o Grafana Time Series)
+CREATE TABLE IF NOT EXISTS ${schema}.user_answers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  question_id TEXT NOT NULL REFERENCES ${schema}.questions(id) ON DELETE CASCADE,
+  discipline_id TEXT NOT NULL REFERENCES ${schema}.disciplines(id) ON DELETE CASCADE,
+  selected_option TEXT NOT NULL,
+  is_correct BOOLEAN NOT NULL,
+  time_sec INTEGER NOT NULL CHECK (time_sec >= 0),
+  answered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_answers_time ON ${schema}.user_answers (answered_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_answers_disc ON ${schema}.user_answers (discipline_id, is_correct);
+
+-- 4. Views Analíticas Otimizadas para Grafana Data Source (PostgreSQL)
+CREATE OR REPLACE VIEW ${schema}.vw_grafana_discipline_stats AS
+SELECT
+  d.id AS discipline_id,
+  d.name AS discipline_name,
+  d.target_accuracy,
+  COUNT(DISTINCT q.id) AS total_questions,
+  COUNT(ua.id) AS total_attempts,
+  COUNT(ua.id) FILTER (WHERE ua.is_correct) AS correct_attempts,
+  COALESCE(ROUND(100.0 * AVG(CASE WHEN ua.is_correct THEN 1.0 ELSE 0.0 END), 2), 0) AS accuracy_pct,
+  COALESCE(ROUND(AVG(ua.time_sec)::numeric, 2), 0) AS avg_time_sec,
+  COALESCE(ROUND(STDDEV_POP(ua.time_sec)::numeric, 2), 0) AS stddev_time_sec
+FROM ${schema}.disciplines d
+LEFT JOIN ${schema}.questions q ON q.discipline_id = d.id
+LEFT JOIN ${schema}.user_answers ua ON ua.discipline_id = d.id
+GROUP BY d.id, d.name, d.target_accuracy;
+
+-- 5. Row Level Security (RLS)
+ALTER TABLE ${schema}.disciplines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ${schema}.questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ${schema}.user_answers ENABLE ROW LEVEL SECURITY;
+
+-- Leitura pública autenticada para questões e disciplinas
+CREATE POLICY "Leitura autenticada de disciplinas" ON ${schema}.disciplines
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Leitura autenticada de questoes" ON ${schema}.questions
+  FOR SELECT TO authenticated USING (true);
+
+-- Escrita restrita ao perfil admin (claim JWT app_metadata.role = 'admin')
+CREATE POLICY "Admin CRUD disciplinas" ON ${schema}.disciplines
+  FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+
+CREATE POLICY "Admin CRUD questoes" ON ${schema}.questions
+  FOR ALL TO authenticated
+  USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+
+-- Cada estudante gerencia apenas suas próprias respostas
+CREATE POLICY "Estudante gerencia proprias respostas" ON ${schema}.user_answers
+  FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);`;
+    }
+
+    function buildTypeScriptClientCode() {
+      const host = appState.supabaseConfig.projectHost || 'seu-projeto.supabase.co';
+      const schema = appState.supabaseConfig.schema || 'public';
+      return `// =========================================================================
+// src/services/studyService.ts — Cliente Supabase (TypeScript) com CRUD Completo
+// =========================================================================
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+export type Difficulty = 'facil' | 'medio' | 'dificil';
+export type QuestionType = 'mc' | 'tf';
+
+export interface Discipline {
+  id: string;
+  name: string;
+  target_accuracy: number;
+}
+
+export interface Question {
+  id: string;
+  discipline_id: string;
+  question_type: QuestionType;
+  difficulty: Difficulty;
+  source_ref: string;
+  prompt: string;
+  options: Record<string, string>;
+  correct_option: string;
+  explanation: string;
+  tags: string[];
+}
+
+export interface UserAnswerPayload {
+  user_id: string;
+  question_id: string;
+  discipline_id: string;
+  selected_option: string;
+  is_correct: boolean;
+  time_sec: number;
+}
+
+// Configure via variáveis de ambiente (.env):
+// VITE_SUPABASE_URL=${host}
+// VITE_SUPABASE_ANON_KEY=...
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '${host}';
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+  db: { schema: '${schema}' }
+});
+
+// ---- READ: Listar questões com filtros ----
+export async function fetchQuestions(filters?: {
+  disciplineId?: string;
+  difficulty?: Difficulty;
+}): Promise<Question[]> {
+  let query = supabase.from('questions').select('*').order('created_at', { ascending: false });
+  if (filters?.disciplineId) query = query.eq('discipline_id', filters.disciplineId);
+  if (filters?.difficulty) query = query.eq('difficulty', filters.difficulty);
+
+  const { data, error } = await query;
+  if (error) throw new Error(\`Erro ao buscar questões: \${error.message}\`);
+  return (data ?? []) as Question[];
+}
+
+// ---- CREATE (Admin): Inserir nova questão ----
+export async function createQuestion(payload: Omit<Question, 'id'>): Promise<Question> {
+  const { data, error } = await supabase
+    .from('questions')
+    .insert([payload])
+    .select()
+    .single();
+  if (error) throw new Error(\`Erro ao criar questão: \${error.message}\`);
+  return data as Question;
+}
+
+// ---- UPDATE (Admin): Atualizar questão ----
+export async function updateQuestion(id: string, patch: Partial<Question>): Promise<Question> {
+  const { data, error } = await supabase
+    .from('questions')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(\`Erro ao atualizar questão: \${error.message}\`);
+  return data as Question;
+}
+
+// ---- DELETE (Admin): Excluir questão ----
+export async function deleteQuestion(id: string): Promise<void> {
+  const { error } = await supabase.from('questions').delete().eq('id', id);
+  if (error) throw new Error(\`Erro ao excluir questão: \${error.message}\`);
+}
+
+// ---- TELEMETRY: Registrar resposta para o Grafana ----
+export async function recordStudyAnswer(answer: UserAnswerPayload): Promise<void> {
+  const { error } = await supabase.from('user_answers').insert([answer]);
+  if (error) throw new Error(\`Erro ao gravar telemetria: \${error.message}\`);
+}
+
+// ---- ANALYTICS: Consultar view agregada ----
+export async function fetchGrafanaDisciplineStats() {
+  const { data, error } = await supabase.from('vw_grafana_discipline_stats').select('*');
+  if (error) throw new Error(\`Erro ao carregar estatísticas: \${error.message}\`);
+  return data ?? [];
+}`;
+    }
+
+    function buildSeedSQL() {
+      const schema = appState.supabaseConfig.schema || 'public';
+      const escSql = (s) => String(s || '').replace(/'/g, "''");
+      const discRows = appState.disciplines.map((d) =>
+        `  ('${escSql(d.id)}', '${escSql(d.name)}', ${Number(d.target) || 75})`
+      ).join(',\n');
+
+      const qRows = appState.questions.map((q) => {
+        const optsJson = escSql(JSON.stringify(q.options));
+        const tagsArray = (q.tags || []).map((t) => `'${escSql(t)}'`).join(', ');
+        return `  ('${escSql(q.id)}', '${escSql(q.disciplineId)}', '${escSql(q.type)}', '${escSql(q.difficulty)}', '${escSql(q.source)}', '${escSql(q.prompt)}', '${optsJson}'::jsonb, '${escSql(q.correct)}', '${escSql(q.explanation)}', ARRAY[${tagsArray}]::text[])`;
+      }).join(',\n');
+
+      return `-- Seed gerado dinamicamente com as ${appState.disciplines.length} disciplinas e ${appState.questions.length} questões atuais\nINSERT INTO ${schema}.disciplines (id, name, target_accuracy)\nVALUES\n${discRows}\nON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, target_accuracy = EXCLUDED.target_accuracy;\n\nINSERT INTO ${schema}.questions (id, discipline_id, question_type, difficulty, source_ref, prompt, options, correct_option, explanation, tags)\nVALUES\n${qRows}\nON CONFLICT (id) DO UPDATE SET prompt = EXCLUDED.prompt, options = EXCLUDED.options, correct_option = EXCLUDED.correct_option, explanation = EXCLUDED.explanation;`;
+    }
+
+    function buildProjectStructureText() {
+      return `plataforma-estudos/
+├── .env.local                        # NEXT_PUBLIC_SUPABASE_URL, ANON_KEY, GRAFANA_DS_UID
+├── package.json                      # @supabase/supabase-js, echarts, lucide-react, typescript
+├── supabase/
+│   ├── migrations/
+│   │   └── 001_schema_grafana.sql    # Tabelas, índices GIN, Views Grafana & RLS
+│   └── seed.sql                      # Carga inicial das questões de prova
+├── grafana/
+│   └── provisioning/
+│       ├── datasources/
+│       │   └── supabase_postgres.yml # Conexão direta PostgreSQL (SSL require)
+│       └── dashboards/
+│           └── study_telemetry.json  # Painel exportado com 4 painéis SQL
+└── src/
+    ├── types/
+    │   └── study.ts                  # Interfaces Question, Discipline, UserAnswer
+    ├── services/
+    │   └── studyService.ts           # Camada CRUD TypeScript + Supabase
+    ├── components/
+    │   ├── AnalyticsGrafana.tsx      # Gráficos ECharts alinhados às queries SQL
+    │   ├── StudySimulator.tsx        # Runner de simulados com timer e gabarito
+    │   └── AdminCrudConsole.tsx      # Painel administrativo (Create/Read/Update/Delete)
+    └── app/
+        └── page.tsx                  # Roteamento de workspace e guarda de perfil Admin`;
+    }
+
+    function switchArchTab(tab) {
+      appState.activeArchTab = tab;
+      ['sql', 'ts', 'seed', 'structure'].forEach((t) => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (btn) btn.classList.toggle('is-active', t === tab);
+      });
+      renderArchitectureView();
+    }
+
+    function renderArchitectureView() {
+      const hostEl = document.getElementById('sb-project-host');
+      const keyEl = document.getElementById('sb-anon-key');
+      const schemaEl = document.getElementById('sb-schema');
+      const intEl = document.getElementById('sb-grafana-interval');
+
+      if (hostEl && document.activeElement !== hostEl) hostEl.value = appState.supabaseConfig.projectHost;
+      if (keyEl && document.activeElement !== keyEl) keyEl.value = appState.supabaseConfig.anonKey;
+      if (schemaEl && document.activeElement !== schemaEl) schemaEl.value = appState.supabaseConfig.schema;
+      if (intEl) intEl.value = appState.supabaseConfig.grafanaInterval;
+
+      const viewer = document.getElementById('arch-code-viewer');
+      if (!viewer) return;
+      if (appState.activeArchTab === 'sql') viewer.textContent = buildPostgresSchemaSQL();
+      else if (appState.activeArchTab === 'ts') viewer.textContent = buildTypeScriptClientCode();
+      else if (appState.activeArchTab === 'seed') viewer.textContent = buildSeedSQL();
+      else viewer.textContent = buildProjectStructureText();
+    }
+
+    function saveSupabaseConfig(event) {
+      event.preventDefault();
+      const host = document.getElementById('sb-project-host')?.value.trim() || 'projeto-estudos.supabase.co';
+      const anonKey = document.getElementById('sb-anon-key')?.value.trim() || '';
+      const schema = document.getElementById('sb-schema')?.value.trim() || 'public';
+      const interval = document.getElementById('sb-grafana-interval')?.value || '1d';
+
+      appState.supabaseConfig = {
+        projectHost: host.replace(/^https?:\/\//i, ''),
+        anonKey,
+        schema,
+        grafanaInterval: interval,
+        validated: true
+      };
+      persistState();
+      renderKPIs();
+      renderArchitectureView();
+      renderGrafanaSQLSnippets();
+      showBanner(`Configuração Supabase atualizada para o schema "${schema}".`, 'success');
+    }
+
+    function validateSupabaseDryRun() {
+      const resEl = document.getElementById('sb-validation-result');
+      const host = document.getElementById('sb-project-host')?.value.trim();
+      const schema = document.getElementById('sb-schema')?.value.trim();
+      if (!resEl) return;
+
+      if (!host || !host.includes('.')) {
+        resEl.style.color = 'var(--error)';
+        resEl.textContent = `Informe um host válido (ex: seu-projeto.supabase.co).`;
+        return;
+      }
+      resEl.style.color = 'var(--tertiary)';
+      resEl.textContent = `Payload válido: ${appState.questions.length} questões, ${appState.disciplines.length} disciplinas e ${appState.attempts.length} respostas prontas para migração no schema "${schema || 'public'}".`;
+    }
+
+    function copyActiveArchCode() {
+      copyElementText('arch-code-viewer');
+    }
+
+    function downloadActiveArchFile() {
+      const map = {
+        sql: { name: 'schema_supabase.sql', content: buildPostgresSchemaSQL() },
+        ts: { name: 'studyService.ts', content: buildTypeScriptClientCode() },
+        seed: { name: 'seed_questoes.sql', content: buildSeedSQL() },
+        structure: { name: 'estrutura_projeto.txt', content: buildProjectStructureText() }
+      };
+      const target = map[appState.activeArchTab] || map.sql;
+      downloadTextFile(target.content, target.name, 'text/plain');
+    }
+
+    // =========================================================================
+    // 9. EXPORTS (Grafana Dashboard JSON, SQL, CSV, Backup JSON)
+    // =========================================================================
+    function exportGrafanaDashboardJSON() {
+      const schema = appState.supabaseConfig.schema || 'public';
+      const interval = appState.supabaseConfig.grafanaInterval || '1d';
+      const dashboard = {
+        title: 'Plataforma de Estudos - Telemetria Supabase PostgreSQL',
+        uid: 'study-platform-supabase-v1',
+        schemaVersion: 39,
+        timezone: 'browser',
+        templating: {
+          list: [
+            {
+              name: 'discipline_id',
+              type: 'query',
+              datasource: { type: 'postgres', uid: 'SUPABASE_POSTGRES_UID' },
+              query: `SELECT id AS __value, name AS __text FROM ${schema}.disciplines ORDER BY name;`
+            }
+          ]
+        },
+        panels: [
+          {
+            id: 1,
+            type: 'timeseries',
+            title: 'Acurácia (%) e Tempo Médio (s)',
+            gridPos: { h: 9, w: 14, x: 0, y: 0 },
+            datasource: { type: 'postgres', uid: 'SUPABASE_POSTGRES_UID' },
+            targets: [
+              {
+                refId: 'A',
+                format: 'time_series',
+                rawSql: `SELECT $__timeGroup(answered_at, '${interval}') AS "time", ROUND(100.0 * SUM(CASE WHEN is_correct THEN 1 ELSE 0 END) / COUNT(*), 1) AS "Acuracia (%)", ROUND(AVG(time_sec)::numeric, 1) AS "Tempo Medio (s)" FROM ${schema}.user_answers WHERE $__timeFilter(answered_at) GROUP BY 1 ORDER BY 1;`
+              }
+            ]
+          },
+          {
+            id: 2,
+            type: 'barchart',
+            title: 'Acurácia por Disciplina vs. Meta',
+            gridPos: { h: 9, w: 10, x: 14, y: 0 },
+            datasource: { type: 'postgres', uid: 'SUPABASE_POSTGRES_UID' },
+            targets: [
+              {
+                refId: 'A',
+                format: 'table',
+                rawSql: `SELECT discipline_name, accuracy_pct, target_accuracy, total_attempts FROM ${schema}.vw_grafana_discipline_stats ORDER BY accuracy_pct DESC;`
+              }
+            ]
+          },
+          {
+            id: 3,
+            type: 'bargauge',
+            title: 'Composição do Banco por Dificuldade',
+            gridPos: { h: 8, w: 24, x: 0, y: 9 },
+            datasource: { type: 'postgres', uid: 'SUPABASE_POSTGRES_UID' },
+            targets: [
+              {
+                refId: 'A',
+                format: 'table',
+                rawSql: `SELECT d.name AS disciplina, COUNT(*) FILTER (WHERE q.difficulty = 'facil') AS facil, COUNT(*) FILTER (WHERE q.difficulty = 'medio') AS medio, COUNT(*) FILTER (WHERE q.difficulty = 'dificil') AS dificil FROM ${schema}.disciplines d LEFT JOIN ${schema}.questions q ON q.discipline_id = d.id GROUP BY d.name;`
+              }
+            ]
+          }
+        ]
+      };
+      downloadTextFile(JSON.stringify(dashboard, null, 2), 'grafana_study_dashboard.json', 'text/plain');
+      showBanner(`Painel Grafana JSON exportado (pronto para Import no Grafana).`, 'success');
+    }
+
+    function exportSupabaseSQL() {
+      const fullSql = `${buildPostgresSchemaSQL()}\n\n${buildSeedSQL()}`;
+      downloadTextFile(fullSql, 'supabase_study_platform.sql', 'text/plain');
+      showBanner(`Script SQL completo (DDL + Views + RLS + Seed) exportado.`, 'success');
+    }
+
+    function exportFullBackupJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        disciplines: appState.disciplines,
+        questions: appState.questions,
+        attempts: appState.attempts
+      };
+      downloadTextFile(JSON.stringify(payload, null, 2), 'plataforma_estudos_backup.json', 'text/plain');
+      showBanner(`Backup JSON completo exportado.`, 'success');
+    }
+
+    function exportStatsCSV() {
+      const m = computePlatformMetrics('all');
+      const header = ['Disciplina', 'Questoes', 'Respostas', 'Acertos', 'Acuracia_Pct', 'Meta_Pct', 'Media_Tempo_s', 'Mediana_Tempo_s', 'Desvio_Padrao_s'].join(',');
+      const lines = m.perDiscipline.map((r) => [
+        `"${r.name.replace(/"/g, '""')}"`,
+        r.questionCount,
+        r.attemptsCount,
+        r.correctCount,
+        r.accuracy !== null ? r.accuracy.toFixed(1) : '',
+        r.target,
+        r.timeMean !== null ? r.timeMean.toFixed(1) : '',
+        r.timeMedian !== null ? r.timeMedian.toFixed(1) : '',
+        r.timeStdDev !== null ? r.timeStdDev.toFixed(1) : ''
+      ].join(','));
+      downloadTextFile([header, ...lines].join('\n'), 'relatorio_estatistico_estudos.csv', 'text/csv');
+      showBanner(`Relatório estatístico CSV exportado.`, 'success');
+    }
+
+    function downloadTextFile(content, filename, contentType) {
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content,
+          contentType,
+          encoding: 'UTF-8',
+          filename
+        });
+      }
+    }
+
+    async function copyElementText(elId) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      try {
+        await navigator.clipboard.writeText(el.textContent || '');
+        showBanner(`Conteúdo copiado para a área de transferência.`, 'success');
+      } catch (_err) {
+        showBanner(`Selecione o texto manualmente para copiar neste navegador.`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 10. HELPERS & INITIALIZATION
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            if (Array.isArray(saved.disciplines) && saved.disciplines.length > 0) {
+              appState.disciplines = saved.disciplines;
+            }
+            if (Array.isArray(saved.questions) && saved.questions.length > 0) {
+              appState.questions = saved.questions;
+            }
+            if (Array.isArray(saved.attempts)) {
+              appState.attempts = saved.attempts;
+            }
+            if (saved.supabaseConfig && typeof saved.supabaseConfig === 'object') {
+              appState.supabaseConfig = { ...DEFAULT_SUPABASE_CONFIG, ...saved.supabaseConfig };
+            }
+            if (saved.activeView) appState.activeView = saved.activeView;
+            if (saved.activeArchTab) appState.activeArchTab = saved.activeArchTab;
+          }
+        }
+      } catch (_e) {
+        // Fallback smoothly to initial grounded bank
+      }
+
+      populateDisciplineDropdowns();
+      renderKPIs();
+      switchView(appState.activeView || 'analytics');
+      switchArchTab(appState.activeArchTab || 'sql');
+      refreshLucideIcons();
+
+      window.addEventListener('resize', () => {
+        resizeAllCharts();
+      });
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
