@@ -11,8 +11,8 @@ export interface Database {
   public: {
     Tables: {
       profiles: Table<
-        { id: string; display_name: string; role: 'admin' | 'student'; created_at: string; updated_at: string },
-        { id: string; display_name?: string; role?: 'admin' | 'student' }
+        { id: string; display_name: string; email: string | null; role: 'admin' | 'student'; created_at: string; updated_at: string },
+        { id: string; display_name?: string; email?: string | null; role?: 'admin' | 'student' }
       >;
       disciplines: Table<
         { id: string; name: string; target_accuracy: number; is_published: boolean; created_at: string; updated_at: string },

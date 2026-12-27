@@ -1,5 +1,6 @@
 import { ManageDisciplines } from '../../application/use-cases/admin/ManageDisciplines.js';
 import { ManageQuestions } from '../../application/use-cases/admin/ManageQuestions.js';
+import { ListRegisteredUsers } from '../../application/use-cases/admin/ListRegisteredUsers.js';
 import { GetDashboardMetrics } from '../../application/use-cases/analytics/GetDashboardMetrics.js';
 import { RegisterAccount } from '../../application/use-cases/auth/RegisterAccount.js';
 import { RequestPasswordReset } from '../../application/use-cases/auth/RequestPasswordReset.js';
@@ -17,6 +18,7 @@ import { SupabaseAnalyticsRepository } from '../../infrastructure/supabase/repos
 import { SupabaseAnswerRepository } from '../../infrastructure/supabase/repositories/SupabaseAnswerRepository.js';
 import { SupabaseDisciplineRepository } from '../../infrastructure/supabase/repositories/SupabaseDisciplineRepository.js';
 import { SupabaseQuestionRepository } from '../../infrastructure/supabase/repositories/SupabaseQuestionRepository.js';
+import { SupabaseRegisteredUserRepository } from '../../infrastructure/supabase/repositories/SupabaseRegisteredUserRepository.js';
 import { SupabaseStudyQuestionRepository } from '../../infrastructure/supabase/repositories/SupabaseStudyQuestionRepository.js';
 import { SupabaseStudySessionRepository } from '../../infrastructure/supabase/repositories/SupabaseStudySessionRepository.js';
 import { createBrowserSessionStorage } from '../../infrastructure/supabase/browserSessionStorage.js';
@@ -39,6 +41,7 @@ export function createApplication(environment: ApplicationEnvironment) {
   const studySessionRepository = new SupabaseStudySessionRepository(client);
   const questionRepository = new SupabaseQuestionRepository(client);
   const disciplineRepository = new SupabaseDisciplineRepository(client);
+  const registeredUserRepository = new SupabaseRegisteredUserRepository(client);
 
   return {
     auth,
@@ -64,7 +67,8 @@ export function createApplication(environment: ApplicationEnvironment) {
     },
     admin: {
       questions: new ManageQuestions(questionRepository, auth),
-      disciplines: new ManageDisciplines(disciplineRepository, auth)
+      disciplines: new ManageDisciplines(disciplineRepository, auth),
+      users: new ListRegisteredUsers(registeredUserRepository, auth)
     },
     analytics: new GetDashboardMetrics(new SupabaseAnalyticsRepository(client), auth)
   };

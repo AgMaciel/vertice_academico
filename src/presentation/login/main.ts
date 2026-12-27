@@ -173,7 +173,7 @@ function renderLoginPanel(message?: { text: string; kind: 'error' | 'success' })
   }
 
   const title = mode === 'sign-up'
-    ? 'Criar cadastro'
+    ? 'Criar conta de estudante'
     : mode === 'recovery'
       ? 'Recuperar senha'
       : 'Entrar na plataforma';
@@ -204,16 +204,29 @@ function renderLoginPanel(message?: { text: string; kind: 'error' | 'success' })
 
     <form class="login-form" id="login-form" novalidate>
       ${mode === 'sign-up' ? `
-        <label class="field">
-          <span>Nome completo</span>
-          <input name="displayName" type="text" autocomplete="name" placeholder="Seu nome" required maxlength="120">
-        </label>
+        <div class="form-grid">
+          <label class="field">
+            <span>Nome completo</span>
+            <input name="displayName" type="text" autocomplete="name" placeholder="Ex.: Mariana Costa" required maxlength="120">
+          </label>
+          <label class="field">
+            <span>Área principal</span>
+            <select name="areaOfInterest" required>
+              <option value="">Selecione uma área</option>
+              <option value="Engenharia de Software">Engenharia de Software</option>
+              <option value="Direito">Direito</option>
+              <option value="Estruturas de Dados & TI">Estruturas de Dados &amp; TI</option>
+              <option value="Trilha Mista">Trilha Mista</option>
+            </select>
+          </label>
+        </div>
       ` : ''}
       <label class="field">
         <span>E-mail acadêmico</span>
         <input name="email" type="email" autocomplete="email" placeholder="voce@universidade.edu.br" required maxlength="254">
       </label>
       ${mode === 'recovery' ? '' : `
+        ${mode === 'sign-up' ? '<div class="form-grid">' : ''}
         <div class="field">
           <div class="field-heading">
             <label for="password">Senha</label>
@@ -229,7 +242,20 @@ function renderLoginPanel(message?: { text: string; kind: 'error' | 'success' })
             </button>
           </span>
         </div>
+        ${mode === 'sign-up' ? `
+          <label class="field">
+            <span>Confirmar senha</span>
+            <input name="passwordConfirmation" type="password" autocomplete="new-password" placeholder="Repita a senha" required minlength="8">
+          </label>
+        </div>
+        ` : ''}
       `}
+      ${mode === 'sign-up' ? `
+        <label class="check-row">
+          <input name="acceptedTerms" type="checkbox" required>
+          <span>Concordo com os Termos de Uso e com o tratamento de dados acadêmicos conforme a LGPD.</span>
+        </label>
+      ` : ''}
       ${mode === 'sign-in' ? `
         <label class="check-row">
           <input id="remember-session" type="checkbox" ${application.sessionStorage.getRememberSession() ? 'checked' : ''}>
@@ -302,10 +328,21 @@ async function submitForm(event: SubmitEvent): Promise<void> {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
   const displayName = String(formData.get('displayName') ?? '').trim();
+  const areaOfInterest = String(formData.get('areaOfInterest') ?? '').trim();
+  const passwordConfirmation = String(formData.get('passwordConfirmation') ?? '');
+  const acceptedTerms = formData.has('acceptedTerms');
 
   if (!form.reportValidity()) return;
   if (mode === 'sign-up' && displayName.length < 2) {
     showMessage('Informe seu nome completo.', 'error');
+    return;
+  }
+  if (mode === 'sign-up' && password !== passwordConfirmation) {
+    showMessage('As senhas informadas não coincidem.', 'error');
+    return;
+  }
+  if (mode === 'sign-up' && !acceptedTerms) {
+    showMessage('É necessário aceitar os Termos de Uso e o tratamento de dados conforme a LGPD.', 'error');
     return;
   }
 
@@ -319,7 +356,13 @@ async function submitForm(event: SubmitEvent): Promise<void> {
     }
 
     if (mode === 'sign-up') {
-      const registration = await application.authentication.register.execute({ displayName, email, password });
+      const registration = await application.authentication.register.execute({
+        displayName,
+        email,
+        password,
+        areaOfInterest,
+        acceptedTerms
+      });
       currentUser = registration.user;
       if (currentUser) {
         await showAuthenticatedPage(currentUser);
@@ -400,6 +443,7 @@ async function signOut(): Promise<void> {
     }
   } finally {
     busy = false;
+    setBusyState(false);
     if (currentUser && signOutButton) {
       signOutButton.disabled = false;
       signOutButton.textContent = '↪';
@@ -457,6 +501,13 @@ async function showStudySimulator(user: AuthenticatedUser): Promise<void> {
     });
     studySimulatorUserId = user.id;
   }
+  const search = new URLSearchParams(globalThis.location.search);
+  const initialDisciplineId = search.get('studyDiscipline');
+  const initialStatus = search.get('studyStatus');
+  studySimulator.setInitialFilters({
+    ...(initialDisciplineId ? { disciplineId: initialDisciplineId } : {}),
+    status: initialStatus === 'wrong' || initialStatus === 'unanswered' ? initialStatus : 'all'
+  });
   const content = document.querySelector<HTMLElement>('#study-page-content');
   if (content) {
     try {

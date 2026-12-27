@@ -1,12 +1,15 @@
 import type { ManageDisciplines } from '../../application/use-cases/admin/ManageDisciplines.js';
 import type { ManageQuestions } from '../../application/use-cases/admin/ManageQuestions.js';
+import type { ListRegisteredUsers } from '../../application/use-cases/admin/ListRegisteredUsers.js';
 import type { CreateDisciplineInput } from '../../domain/entities/Discipline.js';
 import type { CreateQuestionInput, Difficulty, QuestionType } from '../../domain/entities/Question.js';
 import { renderAdminPage, type AdminCrudState, type AdminTab } from './AdminCrudView.js';
+import { parseQuestionCsv, QUESTION_CSV_TEMPLATE } from './questionCsv.js';
 
 interface AdminUseCases {
   questions: ManageQuestions;
   disciplines: ManageDisciplines;
+  users: ListRegisteredUsers;
 }
 
 function errorText(error: unknown): string {
@@ -75,6 +78,7 @@ export class AdminCrudController {
   private root: HTMLElement | null = null;
   private questions: AdminCrudState['questions'] = [];
   private disciplines: AdminCrudState['disciplines'] = [];
+  private users: AdminCrudState['users'] = [];
   private activeTab: AdminTab = 'questions';
   private search = '';
   private difficulty: Difficulty | '' = '';
@@ -86,6 +90,7 @@ export class AdminCrudController {
   private messageKind: AdminCrudState['messageKind'] = '';
   private busy = false;
   private dataLoaded = false;
+  private importPreview: AdminCrudState['importPreview'] = null;
 
   constructor(private readonly useCases: AdminUseCases) {}
 
@@ -110,6 +115,7 @@ export class AdminCrudController {
     return {
       questions: this.questions,
       disciplines: this.disciplines,
+      users: this.users,
       activeTab: this.activeTab,
       search: this.search,
       difficulty: this.difficulty,
@@ -120,7 +126,8 @@ export class AdminCrudController {
       message: this.message,
       messageKind: this.messageKind,
       busy: this.busy,
-      dataLoaded: this.dataLoaded
+      dataLoaded: this.dataLoaded,
+      importPreview: this.importPreview
     };
   }
 
@@ -134,12 +141,14 @@ export class AdminCrudController {
     this.messageKind = '';
     this.render();
     try {
-      const [questions, disciplines] = await Promise.all([
+      const [questions, disciplines, users] = await Promise.all([
         this.useCases.questions.list(),
-        this.useCases.disciplines.list()
+        this.useCases.disciplines.list(),
+        this.useCases.users.execute()
       ]);
       this.questions = questions;
       this.disciplines = disciplines;
+      this.users = users;
       this.dataLoaded = true;
     } catch (error) {
       this.message = errorText(error);
@@ -166,12 +175,14 @@ export class AdminCrudController {
       this.message = successMessage;
       this.messageKind = 'success';
       try {
-        const [questions, disciplines] = await Promise.all([
+        const [questions, disciplines, users] = await Promise.all([
           this.useCases.questions.list(),
-          this.useCases.disciplines.list()
+          this.useCases.disciplines.list(),
+          this.useCases.users.execute()
         ]);
         this.questions = questions;
         this.disciplines = disciplines;
+        this.users = users;
         this.dataLoaded = true;
       } catch (error) {
         this.message = `${successMessage} A lista não pôde ser atualizada: ${errorText(error)}`;
@@ -194,7 +205,9 @@ export class AdminCrudController {
 
     switch (button.dataset.action) {
       case 'tab':
-        this.activeTab = button.dataset.tab === 'disciplines' ? 'disciplines' : 'questions';
+        this.activeTab = button.dataset.tab === 'disciplines'
+          ? 'disciplines'
+          : button.dataset.tab === 'users' ? 'users' : 'questions';
         this.message = '';
         this.render();
         break;
@@ -262,6 +275,20 @@ export class AdminCrudController {
         break;
       case 'export-backup':
         this.exportBackup();
+        break;
+      case 'import-csv':
+        this.root?.querySelector<HTMLInputElement>('#admin-question-csv')?.click();
+        break;
+      case 'download-csv-template':
+        this.downloadCsvTemplate();
+        break;
+      case 'clear-import':
+        this.importPreview = null;
+        this.message = '';
+        this.render();
+        break;
+      case 'confirm-import':
+        this.importQuestions();
         break;
       case 'retry-load':
         void this.loadData();
@@ -355,6 +382,10 @@ export class AdminCrudController {
   }
 
   private handleChange(event: Event): void {
+    if (event.target instanceof HTMLInputElement && event.target.id === 'admin-question-csv') {
+      void this.previewCsv(event.target);
+      return;
+    }
     if (event.target instanceof HTMLInputElement && event.target.name === 'optionKey') {
       if (event.target.form) updateCorrectOptionSelect(event.target.form);
       return;
@@ -434,6 +465,64 @@ export class AdminCrudController {
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = `vertice-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  private async previewCsv(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.busy) return;
+    if (!file.name.toLocaleLowerCase('en-US').endsWith('.csv')) {
+      this.message = 'Selecione um arquivo .csv.';
+      this.messageKind = 'error';
+      this.render();
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.message = 'O arquivo CSV deve ter no máximo 5 MB.';
+      this.messageKind = 'error';
+      this.render();
+      return;
+    }
+
+    try {
+      const preview = parseQuestionCsv(
+        await file.text(),
+        file.name,
+        this.disciplines,
+        new Set(this.questions.map((question) => question.id))
+      );
+      this.importPreview = preview;
+      this.message = '';
+      this.messageKind = '';
+    } catch (error) {
+      this.importPreview = null;
+      this.message = errorText(error);
+      this.messageKind = 'error';
+    }
+    this.render();
+  }
+
+  private importQuestions(): void {
+    const preview = this.importPreview;
+    if (!preview || preview.issues.length || !preview.questions.length) return;
+    void this.mutate(
+      () => this.useCases.questions.createMany(preview.questions),
+      `${preview.questions.length} questão(ões) importada(s) como rascunho.`,
+      () => {
+        this.importPreview = null;
+        this.activeTab = 'questions';
+      }
+    );
+  }
+
+  private downloadCsvTemplate(): void {
+    const blob = new Blob([`\uFEFF${QUESTION_CSV_TEMPLATE}\r\n`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'modelo-importacao-questoes.csv';
     anchor.click();
     globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
   }

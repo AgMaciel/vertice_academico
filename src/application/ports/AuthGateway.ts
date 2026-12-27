@@ -11,6 +11,8 @@ export interface RegisterUserInput {
   displayName: string;
   email: string;
   password: string;
+  areaOfInterest: string;
+  acceptedTerms: boolean;
 }
 
 export interface RegistrationResult {

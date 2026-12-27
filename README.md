@@ -19,7 +19,22 @@ O gabarito e a explicação não são retornados na consulta de questões public
 
 Usuários com papel `admin` acessam **Administração** pelo menu para cadastrar, editar, excluir e publicar disciplinas e questões. A tela permite filtrar questões e exportar o banco administrativo em JSON. Questões em rascunho não entram no simulador; publique-as somente depois de revisar o conteúdo e sua fonte.
 
-O acesso é protegido pelo papel retornado pelo perfil do Supabase e pelos casos de uso administrativos, além das políticas RLS no banco. Cadastros novos recebem papel `student`; somente um operador confiável pode promover uma conta a `admin` diretamente no banco. Não promova contas sem autorização e nunca use a chave `service_role` no cliente.
+A aba **Inscritos** exibe nome, e-mail, papel e data de cadastro. Para preencher e manter o e-mail nos perfis, aplique também `supabase/migrations/006_admin_user_directory.sql`. O acesso à lista continua restrito a administradores pela autorização da aplicação e pela política RLS de `profiles`.
+
+Para cadastrar questões em lote, use **Baixar modelo CSV** na aba Questões, preencha o arquivo e selecione **Importar questões CSV**. O CSV aceita `;` ou `,` como separador, deve estar em UTF-8 e usa os cabeçalhos `id`, `discipline_id`, `type`, `difficulty`, `source`, `prompt`, `option_a` até `option_j`, `correct_option`, `explanation` e `tags`. Os códigos aceitos são `mc`/`tf` para tipo e `facil`/`medio`/`dificil` para dificuldade; tags são separadas por `|`. `discipline_id` deve ser o identificador existente da disciplina. A prévia valida o arquivo inteiro, incluindo identificadores duplicados, alternativas e gabarito; se houver erro, corrija o CSV antes de importar. Os registros válidos são enviados em uma única operação e sempre entram como rascunho, para revisão antes de publicação. O limite é de 1.000 questões e 5 MB por arquivo.
+
+O acesso é protegido pelo papel retornado pelo perfil do Supabase e pelos casos de uso administrativos, além das políticas RLS no banco. Cadastros novos recebem papel `student`; somente um operador confiável pode promover uma conta a `admin` diretamente no banco. Depois de aplicar as migrations, um operador autorizado pode promover a conta correta pelo SQL Editor do Supabase, substituindo o e-mail abaixo e verificando se o `RETURNING` mostra exatamente o perfil esperado:
+
+```sql
+update public.profiles as profiles
+set role = 'admin'
+from auth.users as users
+where profiles.id = users.id
+  and lower(users.email) = lower('SEU_EMAIL_DE_LOGIN')
+returning profiles.display_name, profiles.email, profiles.role;
+```
+
+Após a promoção, saia e entre novamente para carregar o novo papel. Não promova contas sem autorização e nunca use a chave `service_role` no cliente.
 
 O gabarito e a explicação não são retornados na consulta de questões publicadas. A submissão chama `submit_answer`, que calcula o acerto no PostgreSQL e só então devolve o feedback. Respostas não podem ser inseridas, alteradas ou removidas diretamente pelo cliente.
 
@@ -28,7 +43,7 @@ O gabarito e a explicação não são retornados na consulta de questões public
 1. Instale Node.js 20 ou superior e a Supabase CLI.
 2. Execute `npm install`.
 3. Crie `.env.local` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` usando `.env.example` como referência.
-4. Para um banco local, `supabase db reset` aplica migrations e `seed.sql`. Para aplicar no projeto remoto, execute `supabase link --project-ref <project-ref>` uma vez e depois `supabase db push`. A migration `001` cria perfis para contas que já existiam no Auth, incluindo a conta cadastrada antes de aplicar o schema; a migration `002` inclui as disciplinas iniciais.
+4. Para um banco local, `supabase db reset` aplica migrations e `seed.sql`. Para aplicar no projeto remoto, execute `supabase link --project-ref <project-ref>` uma vez e depois `supabase db push`. A migration `001` cria perfis para contas que já existiam no Auth, incluindo a conta cadastrada antes de aplicar o schema; a migration `002` inclui as disciplinas iniciais; a migration `006` habilita a lista administrativa de inscritos.
 5. Se não usar a CLI, aplique os arquivos de `supabase/migrations` em ordem no SQL Editor do painel Supabase. O dashboard depende dessas tabelas e views; depois de aplicar, atualize a página para carregar o perfil já cadastrado.
 6. Execute `npm run dev` e abra a URL local apresentada pelo Vite.
 7. Execute `npm run check` e `npm run build` para validar os tipos, testes e build.

@@ -101,6 +101,7 @@ export class StudySimulatorController {
   private initialized = false;
   private message = '';
   private restoreNotice = '';
+  private initialFilters: Pick<StudyQueueFilters, 'disciplineId' | 'status'> = { status: 'all' };
 
   constructor(
     private readonly user: AuthenticatedUser,
@@ -133,6 +134,10 @@ export class StudySimulatorController {
     this.root.removeEventListener('submit', this.boundSubmit);
     globalThis.removeEventListener('pagehide', this.boundPageHide);
     this.root = null;
+  }
+
+  setInitialFilters(filters: Pick<StudyQueueFilters, 'disciplineId' | 'status'>): void {
+    this.initialFilters = filters;
   }
 
   async finishForSignOut(): Promise<void> {
@@ -223,8 +228,9 @@ export class StudySimulatorController {
 
     this.root.innerHTML = renderStudySetup(
       this.disciplines,
-      '',
-      this.message || this.restoreNotice
+      this.initialFilters.disciplineId ?? '',
+      this.message || this.restoreNotice,
+      this.initialFilters.status ?? 'all'
     );
   }
 

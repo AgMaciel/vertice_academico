@@ -52,7 +52,13 @@ export class SupabaseAuthGateway implements AuthGateway {
     const { data, error } = await this.client.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { data: { name: input.displayName } }
+      options: {
+        data: {
+          name: input.displayName,
+          area_of_interest: input.areaOfInterest,
+          terms_accepted_at: new Date().toISOString()
+        }
+      }
     });
     if (error) throw new Error(error.message);
     if (!data.user) throw new Error('O Supabase não retornou o usuário criado.');

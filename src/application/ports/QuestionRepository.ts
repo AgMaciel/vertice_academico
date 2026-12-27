@@ -15,6 +15,7 @@ export interface QuestionRepository {
   findById(id: string): Promise<Question | null>;
   findMany(filters?: QuestionFilters): Promise<Question[]>;
   create(input: CreateQuestionInput): Promise<Question>;
+  createMany(inputs: CreateQuestionInput[]): Promise<Question[]>;
   update(id: string, input: UpdateQuestionInput): Promise<Question>;
   delete(id: string): Promise<void>;
 }

@@ -20,6 +20,18 @@ export class ManageQuestions {
     return this.questions.create(input);
   }
 
+  async createMany(inputs: CreateQuestionInput[]): Promise<Question[]> {
+    await this.auth.requireRole('admin');
+    if (!inputs.length) throw new Error('Selecione pelo menos uma questão para importar.');
+    const ids = new Set<string>();
+    for (const input of inputs) {
+      if (ids.has(input.id)) throw new Error(`O identificador "${input.id}" está repetido no arquivo.`);
+      ids.add(input.id);
+      validateQuestion(input);
+    }
+    return this.questions.createMany(inputs);
+  }
+
   async update(id: string, input: UpdateQuestionInput): Promise<Question> {
     await this.auth.requireRole('admin');
     if (!id.trim()) throw new Error('O identificador da questão é obrigatório.');

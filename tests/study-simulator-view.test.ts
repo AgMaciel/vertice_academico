@@ -47,10 +47,13 @@ const run: ActiveStudyRun = {
 describe('StudySimulatorView', () => {
   it('renders session filters and escapes question content without exposing feedback', () => {
     const setup = renderStudySetup([discipline]);
+    const recommendedSetup = renderStudySetup([discipline], 'lgpd', '', 'wrong');
     const questionView = renderStudyQuestion(run, '', 0);
 
     expect(setup).toContain('Quantidade de questões');
     expect(setup).toContain('Ainda não respondidas');
+    expect(recommendedSetup).toContain('<option value="lgpd" selected>');
+    expect(recommendedSetup).toContain('<option value="wrong" selected>');
     expect(questionView).toContain('&lt;script&gt;questao&lt;/script&gt;');
     expect(questionView).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(questionView).not.toContain('Resposta correta');

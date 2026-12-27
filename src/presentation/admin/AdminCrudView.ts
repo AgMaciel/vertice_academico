@@ -1,12 +1,15 @@
 import type { Discipline } from '../../domain/entities/Discipline.js';
 import type { Difficulty, Question } from '../../domain/entities/Question.js';
+import type { RegisteredUser } from '../../application/ports/RegisteredUserRepository.js';
+import type { QuestionCsvPreview } from './questionCsv.js';
 import { escapeHtml } from '../escapeHtml.js';
 
-export type AdminTab = 'questions' | 'disciplines';
+export type AdminTab = 'questions' | 'disciplines' | 'users';
 
 export interface AdminCrudState {
   questions: Question[];
   disciplines: Discipline[];
+  users: RegisteredUser[];
   activeTab: AdminTab;
   search: string;
   difficulty: Difficulty | '';
@@ -18,6 +21,7 @@ export interface AdminCrudState {
   messageKind: 'success' | 'error' | '';
   busy: boolean;
   dataLoaded: boolean;
+  importPreview: QuestionCsvPreview | null;
 }
 
 const difficultyLabels: Record<Difficulty, string> = {
@@ -288,10 +292,98 @@ function renderDisciplineList(state: AdminCrudState): string {
     </section>`;
 }
 
+function renderRegisteredUsers(state: AdminCrudState): string {
+  const rows = state.users.length
+    ? state.users.map((user) => `
+        <tr>
+          <td><strong>${escapeHtml(user.displayName || 'Nome não informado')}</strong></td>
+          <td>${escapeHtml(user.email ?? '—')}</td>
+          <td>${user.role === 'admin' ? 'Administrador' : 'Estudante'}</td>
+          <td>${escapeHtml(new Date(user.createdAt).toLocaleDateString('pt-BR'))}</td>
+        </tr>`).join('')
+    : '<tr><td class="admin-table-empty" colspan="4">Ainda não há inscritos cadastrados.</td></tr>';
+
+  return `
+    <section class="admin-list-panel">
+      <div class="admin-section-heading">
+        <div>
+          <h2>Inscritos</h2>
+          <p>Contas cadastradas na plataforma. A alteração de papéis é feita por operador no Supabase.</p>
+        </div>
+        <span class="admin-list-count">${state.users.length} inscrito(s)</span>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">E-mail</th>
+              <th scope="col">Papel</th>
+              <th scope="col">Data de cadastro</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function renderImportPreview(preview: QuestionCsvPreview, busy: boolean): string {
+  const rows = preview.questions.slice(0, 5).map((question) => `
+    <tr>
+      <td><code>${escapeHtml(question.id)}</code></td>
+      <td>${escapeHtml(question.disciplineId)}</td>
+      <td>${escapeHtml(question.prompt)}</td>
+    </tr>`).join('');
+  const issues = preview.issues.slice(0, 20).map((issue) => `
+    <li><strong>Registro ${issue.record}${issue.id ? ` · ${escapeHtml(issue.id)}` : ''}:</strong> ${escapeHtml(issue.message)}</li>
+  `).join('');
+
+  return `
+    <section class="admin-import-panel" aria-labelledby="admin-import-title">
+      <header class="admin-editor-heading">
+        <div>
+          <span class="dashboard-eyebrow">CSVQuestionImport</span>
+          <h2 id="admin-import-title">Prévia da importação</h2>
+        </div>
+        <button type="button" class="admin-close-button" data-action="clear-import" aria-label="Fechar prévia" ${busy ? 'disabled' : ''}>×</button>
+      </header>
+      <p class="admin-import-file">${escapeHtml(preview.fileName)}</p>
+      <p class="${preview.issues.length ? 'admin-import-invalid' : 'admin-import-valid'}" role="${preview.issues.length ? 'alert' : 'status'}">
+        ${preview.issues.length
+          ? `${preview.issues.length} registro(s) com erro. Corrija o arquivo para importar tudo de uma vez.`
+          : `${preview.questions.length} questão(ões) válidas. Serão criadas como rascunho para revisão.`}
+      </p>
+      ${preview.questions.length ? `
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>Código</th><th>Disciplina</th><th>Enunciado</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        ${preview.questions.length > 5 ? `<p class="admin-import-file">Exibindo 5 de ${preview.questions.length} questões.</p>` : ''}
+      ` : ''}
+      ${preview.issues.length ? `
+        <ul class="admin-import-issues">${issues}</ul>
+        ${preview.issues.length > 20 ? `<p class="admin-import-file">Exibindo 20 de ${preview.issues.length} erros.</p>` : ''}
+      ` : ''}
+      <footer class="admin-editor-actions">
+        <button type="button" class="admin-secondary-button" data-action="clear-import" ${busy ? 'disabled' : ''}>Cancelar</button>
+        <button type="button" class="dashboard-primary-button" data-action="confirm-import"
+          ${busy || !preview.questions.length || preview.issues.length ? 'disabled' : ''}>
+          ${busy ? 'Importando…' : `Importar ${preview.questions.length} questão(ões)`}
+        </button>
+      </footer>
+    </section>`;
+}
+
 export function renderAdminPage(state: AdminCrudState): string {
   const isQuestions = state.activeTab === 'questions';
+  const isUsers = state.activeTab === 'users';
   const editorOpen = isQuestions ? state.questionEditorOpen : state.disciplineEditorOpen;
-  const list = isQuestions ? renderQuestionList(state) : renderDisciplineList(state);
+  const list = isUsers
+    ? renderRegisteredUsers(state)
+    : isQuestions ? renderQuestionList(state) : renderDisciplineList(state);
   const editor = editorOpen
     ? isQuestions ? renderQuestionForm(state) : renderDisciplineForm(state)
     : `<aside class="admin-editor-panel admin-editor-empty">
@@ -307,22 +399,33 @@ export function renderAdminPage(state: AdminCrudState): string {
           <button type="button" role="tab" aria-selected="${isQuestions}" class="${isQuestions ? 'is-active' : ''}" data-action="tab" data-tab="questions">
             Questões (${state.questions.length})
           </button>
-          <button type="button" role="tab" aria-selected="${!isQuestions}" class="${!isQuestions ? 'is-active' : ''}" data-action="tab" data-tab="disciplines">
+          <button type="button" role="tab" aria-selected="${!isQuestions && !isUsers}" class="${!isQuestions && !isUsers ? 'is-active' : ''}" data-action="tab" data-tab="disciplines">
             Disciplinas (${state.disciplines.length})
+          </button>
+          <button type="button" role="tab" aria-selected="${isUsers}" class="${isUsers ? 'is-active' : ''}" data-action="tab" data-tab="users">
+            Inscritos (${state.users.length})
           </button>
         </div>
         <div class="admin-toolbar-actions">
+          ${isQuestions ? `
+            <button type="button" class="admin-secondary-button" data-action="download-csv-template" ${state.busy ? 'disabled' : ''}>Baixar modelo CSV</button>
+            <button type="button" class="admin-secondary-button" data-action="import-csv" ${state.busy ? 'disabled' : ''}>Importar questões CSV</button>
+          ` : ''}
           <button type="button" class="admin-secondary-button" data-action="export-backup" ${state.busy ? 'disabled' : ''}>Exportar backup JSON</button>
-          <button type="button" class="dashboard-primary-button" data-action="${isQuestions ? 'new-question' : 'new-discipline'}" ${state.busy ? 'disabled' : ''}>
-            + ${isQuestions ? 'Nova questão' : 'Nova disciplina'}
-          </button>
+          ${isUsers ? '' : `
+            <button type="button" class="dashboard-primary-button" data-action="${isQuestions ? 'new-question' : 'new-discipline'}" ${state.busy ? 'disabled' : ''}>
+              + ${isQuestions ? 'Nova questão' : 'Nova disciplina'}
+            </button>
+          `}
         </div>
       </div>
+      <input id="admin-question-csv" type="file" accept=".csv,text/csv" hidden>
       ${state.message ? `<p class="admin-message is-${state.messageKind}" role="${state.messageKind === 'error' ? 'alert' : 'status'}">${escapeHtml(state.message)}</p>` : ''}
+      ${state.importPreview ? renderImportPreview(state.importPreview, state.busy) : ''}
       ${state.busy && !state.questions.length && !state.disciplines.length
         ? '<p class="study-status-card" role="status">Carregando o banco administrativo…</p>'
         : !state.dataLoaded
           ? '<section class="study-status-card" role="status"><p>Não foi possível carregar os dados administrativos.</p><button type="button" class="admin-secondary-button" data-action="retry-load">Tentar novamente</button></section>'
-          : `<div class="admin-crud-grid">${list}${editor}</div>`}
+          : `<div class="admin-crud-grid ${isUsers ? 'is-users' : ''}">${list}${isUsers ? '' : editor}</div>`}
     </div>`;
 }

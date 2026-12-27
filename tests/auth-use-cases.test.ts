@@ -49,23 +49,45 @@ describe('auth use cases', () => {
     await new RegisterAccount(auth).execute({
       displayName: '  Estudante  ',
       email: ' student@example.test ',
-      password: 'secure-password'
+      password: 'secure-password',
+      areaOfInterest: 'Engenharia de Software',
+      acceptedTerms: true
     });
     expect(signUp).toHaveBeenCalledWith({
       displayName: 'Estudante',
       email: 'student@example.test',
-      password: 'secure-password'
+      password: 'secure-password',
+      areaOfInterest: 'Engenharia de Software',
+      acceptedTerms: true
     });
     await expect(new RegisterAccount(auth).execute({
       displayName: 'A',
       email: 'student@example.test',
-      password: 'secure-password'
+      password: 'secure-password',
+      areaOfInterest: 'Engenharia de Software',
+      acceptedTerms: true
     })).rejects.toThrow('nome completo');
     await expect(new RegisterAccount(auth).execute({
       displayName: 'Estudante',
       email: 'student@example.test',
-      password: 'short'
+      password: 'short',
+      areaOfInterest: 'Engenharia de Software',
+      acceptedTerms: true
     })).rejects.toThrow('pelo menos 8 caracteres');
+    await expect(new RegisterAccount(auth).execute({
+      displayName: 'Estudante',
+      email: 'student@example.test',
+      password: 'secure-password',
+      areaOfInterest: '',
+      acceptedTerms: true
+    })).rejects.toThrow('área principal');
+    await expect(new RegisterAccount(auth).execute({
+      displayName: 'Estudante',
+      email: 'student@example.test',
+      password: 'secure-password',
+      areaOfInterest: 'Direito',
+      acceptedTerms: false
+    })).rejects.toThrow('LGPD');
     expect(signUp).toHaveBeenCalledTimes(1);
   });
 

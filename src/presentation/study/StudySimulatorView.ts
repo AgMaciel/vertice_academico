@@ -51,7 +51,8 @@ export function renderStudyLoading(message = 'Preparando seu simulador…'): str
 export function renderStudySetup(
   disciplines: Discipline[],
   selectedDisciplineId = '',
-  message = ''
+  message = '',
+  selectedStatus: 'all' | 'unanswered' | 'wrong' = 'all'
 ): string {
   const disciplineOptions = disciplines.map((discipline) => `
     <option value="${escapeHtml(discipline.id)}" ${discipline.id === selectedDisciplineId ? 'selected' : ''}>
@@ -89,7 +90,9 @@ export function renderStudySetup(
           <label class="study-field">
             <span>Fila</span>
             <select name="status">
-              ${Object.entries(statusLabels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+              ${Object.entries(statusLabels).map(([value, label]) =>
+                `<option value="${value}" ${value === selectedStatus ? 'selected' : ''}>${label}</option>`
+              ).join('')}
             </select>
           </label>
           <label class="study-field">

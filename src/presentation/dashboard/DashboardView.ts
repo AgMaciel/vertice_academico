@@ -53,7 +53,12 @@ function predominantDifficulty(row: DashboardMetrics['disciplineStats'][number])
   return dominant && dominant.count > 0 ? difficultyLabels[dominant.key] : '—';
 }
 
-function recommendation(metrics: DashboardMetrics): { disciplineName: string; text: string; count: number } {
+function recommendation(metrics: DashboardMetrics): {
+  disciplineId: string;
+  disciplineName: string;
+  text: string;
+  count: number;
+} {
   const practiced = metrics.disciplineStats
     .filter((discipline) => discipline.totalAttempts > 0)
     .sort((left, right) => left.accuracyPct - right.accuracyPct);
@@ -62,6 +67,7 @@ function recommendation(metrics: DashboardMetrics): { disciplineName: string; te
 
   if (!weakest && !firstDiscipline) {
     return {
+      disciplineId: '',
       disciplineName: 'Nenhuma disciplina publicada',
       text: 'As disciplinas disponíveis aparecerão aqui assim que forem publicadas.',
       count: 0
@@ -69,17 +75,19 @@ function recommendation(metrics: DashboardMetrics): { disciplineName: string; te
   }
   if (!weakest && firstDiscipline) {
     return {
+      disciplineId: firstDiscipline.disciplineId,
       disciplineName: firstDiscipline.disciplineName,
       text: 'Comece por esta disciplina para registrar seus primeiros resultados e montar uma rotina de revisão.',
       count: 0
     };
   }
   if (!weakest) {
-    return { disciplineName: '—', text: 'Nenhuma recomendação disponível.', count: 0 };
+    return { disciplineId: '', disciplineName: '—', text: 'Nenhuma recomendação disponível.', count: 0 };
   }
 
   const belowTarget = weakest.accuracyPct < weakest.targetAccuracy;
   return {
+    disciplineId: weakest.disciplineId,
     disciplineName: weakest.disciplineName,
     text: belowTarget
       ? `A acurácia está abaixo da meta de ${formatPercent(weakest.targetAccuracy)}. Reforce esta disciplina na próxima sessão.`
@@ -148,7 +156,7 @@ function renderDisciplineRows(metrics: DashboardMetrics): string {
         <td>${predominantDifficulty(row)}</td>
         <td class="numeric-cell">${formatNumber(row.totalAttempts)}</td>
         <td><span class="accuracy-value is-${tone}">${accuracy}</span></td>
-        <td><button class="dashboard-table-action" type="button" disabled title="O simulador será migrado em seguida">Simular</button></td>
+        <td><a class="dashboard-table-action" href="${escapeHtml(`?studyDiscipline=${encodeURIComponent(row.disciplineId)}#simulator`)}">Simular</a></td>
       </tr>`;
   }).join('');
 }
@@ -157,6 +165,9 @@ export function renderDashboardMetrics(metrics: DashboardMetrics): string {
   const suggested = recommendation(metrics);
   const accuracy = metrics.totalAttempts ? formatPercent(metrics.accuracyPct) : '—';
   const averageSession = formatDuration(metrics.studySessions.averageDurationSec);
+  const suggestedStudyHref = suggested.disciplineId
+    ? `?studyDiscipline=${encodeURIComponent(suggested.disciplineId)}&studyStatus=${suggested.count ? 'wrong' : 'all'}#simulator`
+    : '#simulator';
 
   return `
     <div class="dashboard-report-bar">
@@ -212,9 +223,9 @@ export function renderDashboardMetrics(metrics: DashboardMetrics): string {
           <span>${formatNumber(suggested.count)} ${suggested.count === 1 ? 'resposta' : 'respostas'} para revisar</span>
         </div>
         <footer>
-          <button class="dashboard-primary-button dashboard-practice-button" type="button" disabled title="O simulador será migrado em seguida">
+          <a class="dashboard-primary-button dashboard-practice-button" href="${escapeHtml(suggestedStudyHref)}">
             Praticar fila <span aria-hidden="true">→</span>
-          </button>
+          </a>
         </footer>
       </article>
     </section>

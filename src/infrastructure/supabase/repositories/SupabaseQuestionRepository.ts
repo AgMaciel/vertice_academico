@@ -37,6 +37,19 @@ export class SupabaseQuestionRepository implements QuestionRepository {
     return mapQuestion(data);
   }
 
+  async createMany(inputs: CreateQuestionInput[]): Promise<Question[]> {
+    if (!inputs.length) return [];
+    const { data, error } = await this.client
+      .from('questions')
+      .insert(inputs.map(mapQuestionToInsert))
+      .select('*');
+    throwIfSupabaseError(error, 'importar questões');
+    if (!data || data.length !== inputs.length) {
+      throw new Error('O Supabase não retornou todas as questões importadas.');
+    }
+    return data.map(mapQuestion);
+  }
+
   async update(id: string, input: UpdateQuestionInput): Promise<Question> {
     const patch: Database['public']['Tables']['questions']['Update'] = {};
     if (input.disciplineId !== undefined) patch.discipline_id = input.disciplineId;
