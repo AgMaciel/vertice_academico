@@ -38,6 +38,12 @@ Para autenticação Google, habilite o provedor no painel do Supabase e configur
 
 Nunca use a chave `service_role` no navegador. O acesso Grafana às views globais deve usar uma credencial PostgreSQL somente leitura, configurada fora do bundle do cliente.
 
+## Publicação no GitHub Pages
+
+O workflow `.github/workflows/deploy-pages.yml` compila e publica a pasta `dist` automaticamente quando há push para `main`. Em **Settings > Pages**, selecione **GitHub Actions** como fonte de publicação. O site usa o caminho `/vertice_academico/` na compilação para carregar os arquivos corretamente no endereço do repositório.
+
+Para habilitar a conexão com o Supabase no site publicado, cadastre `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` como secrets em **Settings > Secrets and variables > Actions**. Use somente a chave anon/public; nunca exponha a chave `service_role`.
+
 ## Próximas etapas
 
 O protótipo HTML original continua preservado para comparação visual. As telas restantes podem ser migradas gradualmente para consumir os casos de uso; não é necessário remover o protótipo para avançar.
