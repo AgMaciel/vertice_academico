@@ -235,6 +235,14 @@ a.dashboard-nav-link:hover {
   transition: background-color 120ms ease-out;
 }
 
+.dashboard-primary-button {
+  text-decoration: none;
+}
+
+.app-header-link {
+  text-decoration: none;
+}
+
 .dashboard-primary-button:hover:not(:disabled) {
   background: var(--primary-container);
 }

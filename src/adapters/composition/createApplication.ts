@@ -8,6 +8,7 @@ import { SignInWithGoogle } from '../../application/use-cases/auth/SignInWithGoo
 import { SignOut } from '../../application/use-cases/auth/SignOut.js';
 import { UpdatePassword } from '../../application/use-cases/auth/UpdatePassword.js';
 import { FinishStudySession } from '../../application/use-cases/study/FinishStudySession.js';
+import { ListStudyDisciplines } from '../../application/use-cases/study/ListStudyDisciplines.js';
 import { StartStudySession } from '../../application/use-cases/study/StartStudySession.js';
 import { SubmitAnswer } from '../../application/use-cases/study/SubmitAnswer.js';
 import { SupabaseAuthGateway } from '../../infrastructure/auth/SupabaseAuthGateway.js';
@@ -58,7 +59,8 @@ export function createApplication(environment: ApplicationEnvironment) {
         auth
       ),
       submitAnswer: new SubmitAnswer(studyQuestionRepository, answerRepository, auth),
-      finishSession: new FinishStudySession(studySessionRepository, auth)
+      finishSession: new FinishStudySession(studySessionRepository, auth),
+      listDisciplines: new ListStudyDisciplines(disciplineRepository, auth)
     },
     admin: {
       questions: new ManageQuestions(questionRepository, auth),

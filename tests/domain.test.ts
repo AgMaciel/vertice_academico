@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildStudyQueue } from '../src/domain/entities/StudySession.js';
 import type { Discipline } from '../src/domain/entities/Discipline.js';
-import type { StudyQuestion } from '../src/domain/entities/Question.js';
+import { validateQuestion, type CreateQuestionInput, type StudyQuestion } from '../src/domain/entities/Question.js';
 import type { UserAnswer } from '../src/domain/entities/UserAnswer.js';
 import {
   calculateDisciplineStats,
@@ -72,6 +72,49 @@ describe('buildStudyQueue', () => {
       .toEqual(['q2', 'q3']);
     expect(buildStudyQueue(questions, answers, { status: 'wrong', difficulty: 'facil' }).map((item) => item.id))
       .toEqual(['q1']);
+  });
+
+  it('limita o tamanho da fila após aplicar os filtros e valida o limite', () => {
+    const questions = [question('q1'), question('q2'), question('q3')];
+
+    expect(buildStudyQueue(questions, [], { questionLimit: 2 }).map((item) => item.id))
+      .toEqual(['q1', 'q2']);
+    expect(() => buildStudyQueue(questions, [], { questionLimit: 0 }))
+      .toThrow('inteiro entre 1 e 100');
+  });
+});
+
+describe('validateQuestion', () => {
+  const validQuestion: CreateQuestionInput = {
+    id: 'QST-001',
+    disciplineId: 'lgpd',
+    type: 'mc',
+    difficulty: 'medio',
+    source: 'Material autorizado',
+    prompt: 'Qual alternativa está correta?',
+    options: { A: 'Primeira', B: 'Segunda' },
+    correctOption: 'A',
+    explanation: '',
+    tags: [],
+    isPublished: false
+  };
+
+  it('aceita questão válida e exige gabarito correspondente a uma alternativa', () => {
+    expect(() => validateQuestion(validQuestion)).not.toThrow();
+    expect(() => validateQuestion({ ...validQuestion, correctOption: 'C' }))
+      .toThrow('gabarito deve corresponder');
+  });
+
+  it('exige exatamente duas opções em verdadeiro ou falso e rejeita chaves inválidas', () => {
+    expect(() => validateQuestion({
+      ...validQuestion,
+      type: 'tf',
+      options: { A: 'Verdadeiro', B: 'Falso', C: 'Talvez' }
+    })).toThrow('exatamente duas');
+    expect(() => validateQuestion({
+      ...validQuestion,
+      options: Object.fromEntries([['A', 'Primeira'], ['__proto__', 'Segunda']])
+    })).toThrow('chaves válidas');
   });
 });
 

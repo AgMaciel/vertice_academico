@@ -45,6 +45,7 @@ describe('DashboardView', () => {
 
     expect(shell).not.toContain('<script>');
     expect(shell).toContain('&lt;script&gt;');
+    expect(shell).toContain('href="#simulator"');
     expect(report).toContain('&quot;https://example.com&quot;');
     expect(report).not.toContain('<script>');
   });

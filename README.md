@@ -7,13 +7,21 @@ Este repositório está migrando o protótipo HTML para Clean Architecture, usan
 - `src/domain`: entidades, fila de estudo e cálculos estatísticos sem dependências de UI ou Supabase.
 - `src/application`: contratos e casos de uso para estudo, administração e analytics.
 - `src/infrastructure`: cliente, autenticação, mappers e repositórios Supabase.
-- `src/presentation/login` e `src/presentation/dashboard`: login/cadastro e dashboard de desempenho após autenticação.
+- `src/presentation/login`, `src/presentation/dashboard`, `src/presentation/study` e `src/presentation/admin`: autenticação, dashboard, simulador de estudos e gestão administrativa.
 - `supabase/migrations`: schema versionado, políticas RLS, views e RPC de submissão.
 - `supabase/seed.sql`: disciplinas iniciais do protótipo.
 
 O gabarito e a explicação não são retornados na consulta de questões publicadas. A submissão chama `submit_answer`, que calcula o acerto no PostgreSQL e só então devolve o feedback. Respostas não podem ser inseridas, alteradas ou removidas diretamente pelo cliente.
 
 `src/adapters/composition/createApplication.ts` conecta os casos de uso aos repositórios sem fazer a camada de apresentação importar o SDK Supabase.
+
+## Administração
+
+Usuários com papel `admin` acessam **Administração** pelo menu para cadastrar, editar, excluir e publicar disciplinas e questões. A tela permite filtrar questões e exportar o banco administrativo em JSON. Questões em rascunho não entram no simulador; publique-as somente depois de revisar o conteúdo e sua fonte.
+
+O acesso é protegido pelo papel retornado pelo perfil do Supabase e pelos casos de uso administrativos, além das políticas RLS no banco. Cadastros novos recebem papel `student`; somente um operador confiável pode promover uma conta a `admin` diretamente no banco. Não promova contas sem autorização e nunca use a chave `service_role` no cliente.
+
+O gabarito e a explicação não são retornados na consulta de questões publicadas. A submissão chama `submit_answer`, que calcula o acerto no PostgreSQL e só então devolve o feedback. Respostas não podem ser inseridas, alteradas ou removidas diretamente pelo cliente.
 
 ## Configuração local
 
@@ -29,8 +37,7 @@ O gabarito e a explicação não são retornados na consulta de questões public
 Para autenticação Google, habilite o provedor no painel do Supabase e configure as credenciais e URLs de retorno do OAuth. Novas contas são criadas como estudantes; o papel de administrador requer promoção por operador confiável no banco.
 
 Nunca use a chave `service_role` no navegador. O acesso Grafana às views globais deve usar uma credencial PostgreSQL somente leitura, configurada fora do bundle do cliente.
-Novas contas recebem papel `student`; a promoção para `admin` deve ser feita por um operador confiável no banco, nunca pelo cliente.
 
 ## Próximas etapas
 
-O protótipo HTML original continua preservado. As demais telas ainda serão migradas para consumir os casos de uso; não é necessário remover o protótipo para avançar.
+O protótipo HTML original continua preservado para comparação visual. As telas restantes podem ser migradas gradualmente para consumir os casos de uso; não é necessário remover o protótipo para avançar.

@@ -1,6 +1,8 @@
 import { createApplication } from '../../adapters/composition/createApplication.js';
 import type { AuthenticatedUser } from '../../application/ports/AuthGateway.js';
 import type { DateRange } from '../../application/ports/AnalyticsRepository.js';
+import { AdminCrudController } from '../admin/AdminCrudController.js';
+import { createAppShell } from '../AppShell.js';
 import {
   createDashboardCsv,
   createDashboardShell,
@@ -8,7 +10,12 @@ import {
   renderDashboardLoading,
   renderDashboardMetrics
 } from '../dashboard/DashboardView.js';
+import { StudySimulatorController } from '../study/StudySimulatorController.js';
+import { renderStudyLoading } from '../study/StudySimulatorView.js';
+import { escapeHtml } from '../escapeHtml.js';
+import '../admin/admin.css';
 import '../dashboard/dashboard.css';
+import '../study/study.css';
 import './login.css';
 
 type LoginMode = 'sign-in' | 'sign-up' | 'recovery' | 'update-password';
@@ -60,6 +67,10 @@ let mode: LoginMode = 'sign-in';
 let currentUser: AuthenticatedUser | null = null;
 let busy = false;
 let configurationNotice: string | null = null;
+let studySimulator: StudySimulatorController | null = null;
+let studySimulatorUserId: string | null = null;
+let adminCrud: AdminCrudController | null = null;
+let adminCrudUserId: string | null = null;
 
 function renderShell(): void {
   getRoot().innerHTML = `
@@ -303,7 +314,7 @@ async function submitForm(event: SubmitEvent): Promise<void> {
   try {
     if (mode === 'sign-in') {
       currentUser = await application.authentication.signIn.execute(email, password);
-      await showDashboard(currentUser);
+      await showAuthenticatedPage(currentUser);
       return;
     }
 
@@ -311,7 +322,7 @@ async function submitForm(event: SubmitEvent): Promise<void> {
       const registration = await application.authentication.register.execute({ displayName, email, password });
       currentUser = registration.user;
       if (currentUser) {
-        await showDashboard(currentUser);
+        await showAuthenticatedPage(currentUser);
       } else {
         mode = 'sign-in';
         renderLoginPanel({
@@ -327,7 +338,7 @@ async function submitForm(event: SubmitEvent): Promise<void> {
       mode = 'sign-in';
       currentUser = await application.auth.getCurrentUser();
       if (currentUser) {
-        await showDashboard(currentUser);
+        await showAuthenticatedPage(currentUser);
       } else {
         renderLoginPanel({ text: 'Senha atualizada. Você já pode entrar com a nova senha.', kind: 'success' });
       }
@@ -373,9 +384,13 @@ async function signOut(): Promise<void> {
     signOutButton.textContent = '…';
   }
   try {
+    await studySimulator?.finishForSignOut();
     await application.authentication.signOut.execute();
+    studySimulator?.unmount();
+    adminCrud?.unmount();
     currentUser = null;
     mode = 'sign-in';
+    globalThis.history.replaceState(null, '', `${globalThis.location.pathname}${globalThis.location.search}`);
     renderShell();
   } catch (error) {
     const status = document.querySelector<HTMLParagraphElement>('#dashboard-global-status');
@@ -405,10 +420,115 @@ function dashboardRange(): DateRange {
 
 async function showDashboard(user: AuthenticatedUser): Promise<void> {
   if (!application) throw new Error('A aplicação ainda não foi configurada.');
+  studySimulator?.unmount();
+  adminCrud?.unmount();
   getRoot().innerHTML = createDashboardShell(user);
+  bindAppShellEvents();
+  await loadDashboardMetrics(user);
+}
+
+async function showStudySimulator(user: AuthenticatedUser): Promise<void> {
+  if (!application) throw new Error('A aplicação ainda não foi configurada.');
+  if (user.role !== 'student') {
+    replaceHash('dashboard');
+    await showDashboard(user);
+    return;
+  }
+
+  adminCrud?.unmount();
+  getRoot().innerHTML = createAppShell({
+    user,
+    activePage: 'simulator',
+    eyebrow: 'StudySimulator',
+    title: 'Sessão de estudo',
+    headerAction: '<a class="dashboard-export-button app-header-link" href="#dashboard">Desempenho</a>',
+    content: `<main class="dashboard-content" id="study-page-content" aria-live="polite">
+      ${renderStudyLoading()}
+    </main>`
+  });
+  bindAppShellEvents();
+  if (!studySimulator || studySimulatorUserId !== user.id) {
+    studySimulator?.unmount();
+    studySimulator = new StudySimulatorController(user, {
+      listDisciplines: application.study.listDisciplines,
+      startSession: application.study.startSession,
+      submitAnswer: application.study.submitAnswer,
+      finishSession: application.study.finishSession
+    });
+    studySimulatorUserId = user.id;
+  }
+  const content = document.querySelector<HTMLElement>('#study-page-content');
+  if (content) {
+    try {
+      await studySimulator.mount(content);
+    } catch (error) {
+      content.innerHTML = `<section class="study-status-card" role="alert">${escapeHtml(
+        error instanceof Error ? error.message : 'Não foi possível iniciar o simulador.'
+      )}</section>`;
+    }
+  }
+}
+
+async function showAdministration(user: AuthenticatedUser): Promise<void> {
+  if (!application) throw new Error('A aplicação ainda não foi configurada.');
+  if (user.role !== 'admin') {
+    replaceHash('dashboard');
+    await showDashboard(user);
+    return;
+  }
+
+  studySimulator?.unmount();
+  adminCrud?.unmount();
+  getRoot().innerHTML = createAppShell({
+    user,
+    activePage: 'admin',
+    eyebrow: 'AdminCrud',
+    title: 'Gestão do banco de questões',
+    content: `<main class="dashboard-content" id="admin-page-content" aria-live="polite">
+      <p class="study-status-card" role="status">Carregando o banco administrativo…</p>
+    </main>`
+  });
+  bindAppShellEvents();
+  if (!adminCrud || adminCrudUserId !== user.id) {
+    adminCrud?.unmount();
+    adminCrud = new AdminCrudController(application.admin);
+    adminCrudUserId = user.id;
+  }
+  const content = document.querySelector<HTMLElement>('#admin-page-content');
+  if (content) {
+    try {
+      await adminCrud.mount(content);
+    } catch (error) {
+      content.innerHTML = `<section class="study-status-card" role="alert">${escapeHtml(
+        error instanceof Error ? error.message : 'Não foi possível abrir a administração.'
+      )}</section>`;
+    }
+  }
+}
+
+async function showAuthenticatedPage(user: AuthenticatedUser): Promise<void> {
+  if (globalThis.location.hash === '#simulator' && user.role === 'student') {
+    await showStudySimulator(user);
+    return;
+  }
+  if (globalThis.location.hash === '#admin' && user.role === 'admin') {
+    await showAdministration(user);
+    return;
+  }
+  if (globalThis.location.hash === '#admin' || globalThis.location.hash === '#simulator') {
+    replaceHash('dashboard');
+  }
+  await showDashboard(user);
+}
+
+function replaceHash(hash: 'dashboard' | 'simulator' | 'admin' | ''): void {
+  const suffix = hash ? `#${hash}` : '';
+  globalThis.history.replaceState(null, '', `${globalThis.location.pathname}${globalThis.location.search}${suffix}`);
+}
+
+function bindAppShellEvents(): void {
   document.querySelector<HTMLButtonElement>('#dashboard-sign-out')
     ?.addEventListener('click', () => void signOut());
-  await loadDashboardMetrics(user);
 }
 
 async function loadDashboardMetrics(user: AuthenticatedUser): Promise<void> {
@@ -480,16 +600,6 @@ function formatDashboardError(error: unknown): string {
   return detail;
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[character] ?? character);
-}
-
 async function initialize(): Promise<void> {
   try {
     application = createApplication({
@@ -508,10 +618,14 @@ async function initialize(): Promise<void> {
   try {
     currentUser = await application.auth.getCurrentUser();
     if (isPasswordRecovery) currentUser = null;
-    if (currentUser) await showDashboard(currentUser);
+    if (currentUser) await showAuthenticatedPage(currentUser);
   } catch (error) {
     renderLoginPanel({ text: formatAuthError(error), kind: 'error' });
   }
 }
+
+globalThis.addEventListener('hashchange', () => {
+  if (currentUser) void showAuthenticatedPage(currentUser);
+});
 
 void initialize();

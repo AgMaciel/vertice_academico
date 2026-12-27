@@ -1,0 +1,440 @@
+import type { ManageDisciplines } from '../../application/use-cases/admin/ManageDisciplines.js';
+import type { ManageQuestions } from '../../application/use-cases/admin/ManageQuestions.js';
+import type { CreateDisciplineInput } from '../../domain/entities/Discipline.js';
+import type { CreateQuestionInput, Difficulty, QuestionType } from '../../domain/entities/Question.js';
+import { renderAdminPage, type AdminCrudState, type AdminTab } from './AdminCrudView.js';
+
+interface AdminUseCases {
+  questions: ManageQuestions;
+  disciplines: ManageDisciplines;
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'Ocorreu um erro inesperado na administração.';
+}
+
+function parseQuestionForm(formData: FormData): CreateQuestionInput {
+  const rawType = String(formData.get('type') ?? '');
+  const rawDifficulty = String(formData.get('difficulty') ?? '');
+  let type: QuestionType;
+  if (rawType === 'mc' || rawType === 'tf') type = rawType;
+  else throw new Error('Selecione um tipo de questão válido.');
+  let difficulty: Difficulty;
+  if (rawDifficulty === 'facil' || rawDifficulty === 'medio' || rawDifficulty === 'dificil') {
+    difficulty = rawDifficulty;
+  } else {
+    throw new Error('Selecione uma dificuldade válida.');
+  }
+
+  const keys = formData.getAll('optionKey').map((value) => String(value).trim());
+  const texts = formData.getAll('optionText').map((value) => String(value).trim());
+  if (keys.length !== texts.length) throw new Error('Cada alternativa precisa ter chave e texto.');
+  const options: Record<string, string> = Object.create(null) as Record<string, string>;
+  keys.forEach((key, index) => {
+    const text = texts[index] ?? '';
+    if (!key || !text) throw new Error('Preencha a chave e o texto de todas as alternativas.');
+    if (Object.prototype.hasOwnProperty.call(options, key)) throw new Error(`A chave de alternativa "${key}" está repetida.`);
+    options[key] = text;
+  });
+
+  return {
+    id: String(formData.get('id') ?? '').trim(),
+    disciplineId: String(formData.get('disciplineId') ?? '').trim(),
+    type,
+    difficulty,
+    source: String(formData.get('source') ?? '').trim(),
+    prompt: String(formData.get('prompt') ?? '').trim(),
+    options,
+    correctOption: String(formData.get('correctOption') ?? '').trim(),
+    explanation: String(formData.get('explanation') ?? '').trim(),
+    tags: String(formData.get('tags') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean),
+    isPublished: formData.has('isPublished')
+  };
+}
+
+function updateCorrectOptionSelect(form: HTMLFormElement): void {
+  const select = form.querySelector<HTMLSelectElement>('select[name="correctOption"]');
+  if (!select) return;
+  const selected = select.value;
+  const keys = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="optionKey"]'))
+    .map((input) => input.value.trim())
+    .filter(Boolean);
+  select.replaceChildren(...keys.map((key) => {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = key;
+    return option;
+  }));
+  select.value = keys.includes(selected) ? selected : (keys[0] ?? '');
+}
+
+export class AdminCrudController {
+  private readonly boundClick = (event: Event) => this.handleClick(event);
+  private readonly boundSubmit = (event: SubmitEvent) => this.handleSubmit(event);
+  private readonly boundChange = (event: Event) => this.handleChange(event);
+  private root: HTMLElement | null = null;
+  private questions: AdminCrudState['questions'] = [];
+  private disciplines: AdminCrudState['disciplines'] = [];
+  private activeTab: AdminTab = 'questions';
+  private search = '';
+  private difficulty: Difficulty | '' = '';
+  private questionEditorOpen = false;
+  private questionEditorId: string | null = null;
+  private disciplineEditorOpen = false;
+  private disciplineEditorId: string | null = null;
+  private message = '';
+  private messageKind: AdminCrudState['messageKind'] = '';
+  private busy = false;
+  private dataLoaded = false;
+
+  constructor(private readonly useCases: AdminUseCases) {}
+
+  async mount(root: HTMLElement): Promise<void> {
+    this.unmount();
+    this.root = root;
+    root.addEventListener('click', this.boundClick);
+    root.addEventListener('submit', this.boundSubmit);
+    root.addEventListener('change', this.boundChange);
+    await this.loadData();
+  }
+
+  unmount(): void {
+    if (!this.root) return;
+    this.root.removeEventListener('click', this.boundClick);
+    this.root.removeEventListener('submit', this.boundSubmit);
+    this.root.removeEventListener('change', this.boundChange);
+    this.root = null;
+  }
+
+  private state(): AdminCrudState {
+    return {
+      questions: this.questions,
+      disciplines: this.disciplines,
+      activeTab: this.activeTab,
+      search: this.search,
+      difficulty: this.difficulty,
+      questionEditorOpen: this.questionEditorOpen,
+      questionEditorId: this.questionEditorId,
+      disciplineEditorOpen: this.disciplineEditorOpen,
+      disciplineEditorId: this.disciplineEditorId,
+      message: this.message,
+      messageKind: this.messageKind,
+      busy: this.busy,
+      dataLoaded: this.dataLoaded
+    };
+  }
+
+  private render(): void {
+    if (this.root) this.root.innerHTML = renderAdminPage(this.state());
+  }
+
+  private async loadData(): Promise<void> {
+    this.busy = true;
+    this.message = '';
+    this.messageKind = '';
+    this.render();
+    try {
+      const [questions, disciplines] = await Promise.all([
+        this.useCases.questions.list(),
+        this.useCases.disciplines.list()
+      ]);
+      this.questions = questions;
+      this.disciplines = disciplines;
+      this.dataLoaded = true;
+    } catch (error) {
+      this.message = errorText(error);
+      this.messageKind = 'error';
+    } finally {
+      this.busy = false;
+      this.render();
+    }
+  }
+
+  private async mutate(
+    action: () => Promise<unknown>,
+    successMessage: string,
+    afterSuccess: () => void
+  ): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.message = '';
+    this.messageKind = '';
+    this.render();
+    try {
+      await action();
+      afterSuccess();
+      this.message = successMessage;
+      this.messageKind = 'success';
+      try {
+        const [questions, disciplines] = await Promise.all([
+          this.useCases.questions.list(),
+          this.useCases.disciplines.list()
+        ]);
+        this.questions = questions;
+        this.disciplines = disciplines;
+        this.dataLoaded = true;
+      } catch (error) {
+        this.message = `${successMessage} A lista não pôde ser atualizada: ${errorText(error)}`;
+        this.messageKind = 'error';
+      }
+    } catch (error) {
+      this.message = errorText(error);
+      this.messageKind = 'error';
+    } finally {
+      this.busy = false;
+      this.render();
+    }
+  }
+
+  private handleClick(event: Event): void {
+    if (!(event.target instanceof Element) || this.busy) return;
+    const button = event.target.closest<HTMLButtonElement>('[data-action]');
+    if (!button || !this.root?.contains(button)) return;
+    const id = button.dataset.id ?? '';
+
+    switch (button.dataset.action) {
+      case 'tab':
+        this.activeTab = button.dataset.tab === 'disciplines' ? 'disciplines' : 'questions';
+        this.message = '';
+        this.render();
+        break;
+      case 'new-question':
+        this.activeTab = 'questions';
+        this.questionEditorOpen = true;
+        this.questionEditorId = null;
+        this.message = '';
+        this.render();
+        break;
+      case 'edit-question':
+        this.activeTab = 'questions';
+        this.questionEditorOpen = true;
+        this.questionEditorId = id;
+        this.message = '';
+        this.render();
+        break;
+      case 'delete-question':
+        if (globalThis.confirm(`Excluir a questão "${id}"?`)) {
+          void this.mutate(
+            () => this.useCases.questions.delete(id),
+            'Questão excluída.',
+            () => {
+              if (this.questionEditorId === id) this.questionEditorOpen = false;
+            }
+          );
+        }
+        break;
+      case 'new-discipline':
+        this.activeTab = 'disciplines';
+        this.disciplineEditorOpen = true;
+        this.disciplineEditorId = null;
+        this.message = '';
+        this.render();
+        break;
+      case 'edit-discipline':
+        this.activeTab = 'disciplines';
+        this.disciplineEditorOpen = true;
+        this.disciplineEditorId = id;
+        this.message = '';
+        this.render();
+        break;
+      case 'delete-discipline':
+        if (globalThis.confirm(`Excluir a disciplina "${id}"? Questões vinculadas podem impedir a exclusão.`)) {
+          void this.mutate(
+            () => this.useCases.disciplines.delete(id),
+            'Disciplina excluída.',
+            () => {
+              if (this.disciplineEditorId === id) this.disciplineEditorOpen = false;
+            }
+          );
+        }
+        break;
+      case 'close-editor':
+        this.questionEditorOpen = false;
+        this.disciplineEditorOpen = false;
+        this.message = '';
+        this.render();
+        break;
+      case 'add-option':
+        this.addOption();
+        break;
+      case 'remove-option':
+        this.removeOption(button);
+        break;
+      case 'export-backup':
+        this.exportBackup();
+        break;
+      case 'retry-load':
+        void this.loadData();
+        break;
+    }
+  }
+
+  private handleSubmit(event: SubmitEvent): void {
+    if (!(event.target instanceof HTMLFormElement)) return;
+    const form = event.target;
+    if (!this.root?.contains(form)) return;
+    event.preventDefault();
+    if (this.busy || !form.reportValidity()) return;
+
+    if (form.id === 'admin-question-filter') {
+      const formData = new FormData(form);
+      const rawDifficulty = String(formData.get('difficulty') ?? '');
+      if (rawDifficulty && rawDifficulty !== 'facil' && rawDifficulty !== 'medio' && rawDifficulty !== 'dificil') {
+        this.message = 'O filtro de dificuldade não é válido.';
+        this.messageKind = 'error';
+      } else {
+        this.difficulty = rawDifficulty as Difficulty | '';
+        this.search = String(formData.get('search') ?? '');
+        this.message = '';
+      }
+      this.render();
+    } else if (form.id === 'admin-question-form') {
+      void this.saveQuestion(new FormData(form));
+    } else if (form.id === 'admin-discipline-form') {
+      void this.saveDiscipline(new FormData(form));
+    }
+  }
+
+  private async saveQuestion(formData: FormData): Promise<void> {
+    let input: CreateQuestionInput;
+    try {
+      input = parseQuestionForm(formData);
+    } catch (error) {
+      this.message = errorText(error);
+      this.messageKind = 'error';
+      this.render();
+      return;
+    }
+
+    const id = this.questionEditorId;
+    await this.mutate(
+      () => id
+        ? this.useCases.questions.update(id, {
+            disciplineId: input.disciplineId,
+            type: input.type,
+            difficulty: input.difficulty,
+            source: input.source,
+            prompt: input.prompt,
+            options: input.options,
+            correctOption: input.correctOption,
+            explanation: input.explanation,
+            tags: input.tags,
+            isPublished: input.isPublished
+          })
+        : this.useCases.questions.create(input),
+      id ? 'Questão atualizada.' : 'Questão criada.',
+      () => {
+        this.questionEditorOpen = false;
+        this.questionEditorId = null;
+      }
+    );
+  }
+
+  private async saveDiscipline(formData: FormData): Promise<void> {
+    const input: CreateDisciplineInput = {
+      id: String(formData.get('id') ?? '').trim(),
+      name: String(formData.get('name') ?? '').trim(),
+      targetAccuracy: Number(formData.get('targetAccuracy')),
+      isPublished: formData.has('isPublished')
+    };
+    const id = this.disciplineEditorId;
+    await this.mutate(
+      () => id
+        ? this.useCases.disciplines.update(id, {
+            name: input.name,
+            targetAccuracy: input.targetAccuracy,
+            isPublished: input.isPublished
+          })
+        : this.useCases.disciplines.create(input),
+      id ? 'Disciplina atualizada.' : 'Disciplina criada.',
+      () => {
+        this.disciplineEditorOpen = false;
+        this.disciplineEditorId = null;
+      }
+    );
+  }
+
+  private handleChange(event: Event): void {
+    if (event.target instanceof HTMLInputElement && event.target.name === 'optionKey') {
+      if (event.target.form) updateCorrectOptionSelect(event.target.form);
+      return;
+    }
+    if (!(event.target instanceof HTMLSelectElement) || event.target.name !== 'type') return;
+    const form = event.target.form;
+    if (!form) return;
+    const rows = Array.from(form.querySelectorAll<HTMLElement>('[data-option-row]'));
+
+    if (event.target.value === 'tf') {
+      if (rows.length > 2 && !globalThis.confirm('Verdadeiro ou falso usa duas alternativas. As alternativas adicionais serão removidas. Continuar?')) {
+        event.target.value = 'mc';
+        return;
+      }
+      rows.slice(2).forEach((row) => row.remove());
+      const remainingRows = Array.from(form.querySelectorAll<HTMLElement>('[data-option-row]'));
+      const texts = ['Verdadeiro', 'Falso'];
+      remainingRows.forEach((row, index) => {
+        const key = row.querySelector<HTMLInputElement>('input[name="optionKey"]');
+        const text = row.querySelector<HTMLInputElement>('input[name="optionText"]');
+        if (key) key.value = index === 0 ? 'A' : 'B';
+        if (text) text.value = texts[index] ?? '';
+        const remove = row.querySelector<HTMLButtonElement>('[data-action="remove-option"]');
+        if (remove) remove.disabled = true;
+      });
+    } else {
+      form.querySelectorAll<HTMLButtonElement>('[data-action="remove-option"]')
+        .forEach((button) => { button.disabled = rows.length <= 2; });
+    }
+
+    const addButton = form.querySelector<HTMLButtonElement>('[data-action="add-option"]');
+    if (addButton) addButton.hidden = event.target.value === 'tf';
+    updateCorrectOptionSelect(form);
+  }
+
+  private addOption(): void {
+    const form = this.root?.querySelector<HTMLFormElement>('#admin-question-form');
+    const list = form?.querySelector<HTMLElement>('#admin-option-list');
+    if (!form || !list || form.querySelector<HTMLSelectElement>('select[name="type"]')?.value === 'tf'
+      || list.querySelectorAll('[data-option-row]').length >= 10) return;
+    const usedKeys = new Set(Array.from(form.querySelectorAll<HTMLInputElement>('input[name="optionKey"]'))
+      .map((input) => input.value.trim()));
+    const key = Array.from('ABCDEFGHIJ').find((candidate) => !usedKeys.has(candidate));
+    if (!key) return;
+
+    const row = document.createElement('div');
+    row.className = 'admin-option-row';
+    row.dataset.optionRow = '';
+    row.innerHTML = `
+      <label><span>Chave</span><input name="optionKey" maxlength="12" value="${key}" pattern="[A-Z][A-Z0-9_-]{0,11}" required></label>
+      <label class="admin-option-text"><span>Texto da alternativa</span><input name="optionText" maxlength="2000" required></label>
+      <button class="admin-icon-button is-danger" type="button" data-action="remove-option" aria-label="Remover alternativa ${key}">Remover</button>`;
+    list.append(row);
+    updateCorrectOptionSelect(form);
+    row.querySelector<HTMLInputElement>('input[name="optionText"]')?.focus();
+  }
+
+  private removeOption(button: HTMLButtonElement): void {
+    const form = button.closest<HTMLFormElement>('#admin-question-form');
+    const rows = form?.querySelectorAll('[data-option-row]');
+    if (!form || !rows || rows.length <= 2) return;
+    button.closest('[data-option-row]')?.remove();
+    form.querySelectorAll<HTMLButtonElement>('[data-action="remove-option"]')
+      .forEach((remove) => { remove.disabled = form.querySelectorAll('[data-option-row]').length <= 2; });
+    updateCorrectOptionSelect(form);
+  }
+
+  private exportBackup(): void {
+    const backup = {
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      disciplines: this.disciplines,
+      questions: this.questions
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `vertice-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+}

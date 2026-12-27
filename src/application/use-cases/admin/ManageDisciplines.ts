@@ -3,7 +3,9 @@ import type { DisciplineRepository } from '../../ports/QuestionRepository.js';
 import type { CreateDisciplineInput, UpdateDisciplineInput } from '../../../domain/entities/Discipline.js';
 
 function validateDiscipline(input: CreateDisciplineInput): void {
-  if (!input.id.trim() || !input.name.trim()) throw new Error('Identificador e nome da disciplina são obrigatórios.');
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.id) || !input.name.trim()) {
+    throw new Error('Informe um identificador em formato slug e o nome da disciplina.');
+  }
   if (!Number.isFinite(input.targetAccuracy) || input.targetAccuracy < 10 || input.targetAccuracy > 100) {
     throw new Error('A meta de acurácia deve estar entre 10 e 100.');
   }

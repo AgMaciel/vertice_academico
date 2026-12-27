@@ -1,5 +1,7 @@
 import type { AuthenticatedUser } from '../../application/ports/AuthGateway.js';
 import type { DashboardMetrics } from '../../application/use-cases/analytics/GetDashboardMetrics.js';
+import { createAppShell } from '../AppShell.js';
+import { escapeHtml } from '../escapeHtml.js';
 
 const difficultyLabels = {
   facil: 'Fácil',
@@ -7,89 +9,19 @@ const difficultyLabels = {
   dificil: 'Difícil'
 } as const;
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[character] ?? character);
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase('pt-BR') ?? '')
-    .join('') || 'E';
-}
-
 export function createDashboardShell(user: AuthenticatedUser): string {
-  const name = escapeHtml(user.displayName);
-  const email = escapeHtml(user.email ?? '');
-  const avatarInitials = escapeHtml(initials(user.displayName));
-  const role = user.role === 'admin' ? 'Administração' : 'Estudante';
-
-  return `
-    <div class="dashboard-shell">
-      <aside class="dashboard-sidebar">
-        <div class="dashboard-sidebar-top">
-          <a class="dashboard-brand" href="/" aria-label="Vértice Acadêmico, página inicial">
-            <span class="dashboard-brand-mark" aria-hidden="true">V</span>
-            <span>
-              <strong>Vértice</strong>
-              <small>plataforma-estudos</small>
-            </span>
-          </a>
-          <nav class="dashboard-nav" aria-label="Navegação principal">
-            <a class="dashboard-nav-link is-active" href="#dashboard" aria-current="page">
-              <span class="nav-glyph" aria-hidden="true">▦</span>
-              <span>Dashboard</span>
-            </a>
-            <span class="dashboard-nav-link is-disabled" aria-disabled="true" title="Próxima tela a ser migrada">
-              <span class="nav-glyph" aria-hidden="true">▤</span>
-              <span>Simulador</span>
-              <small>Em breve</small>
-            </span>
-            ${user.role === 'admin' ? `
-              <span class="dashboard-nav-link is-disabled" aria-disabled="true" title="Próxima tela a ser migrada">
-                <span class="nav-glyph" aria-hidden="true">⚙</span>
-                <span>Administração</span>
-                <small>Em breve</small>
-              </span>
-            ` : ''}
-          </nav>
-        </div>
-        <div class="dashboard-profile">
-          <span class="dashboard-avatar" aria-hidden="true">${avatarInitials}</span>
-          <span class="dashboard-profile-copy">
-            <strong>${name}</strong>
-            <small>${role}</small>
-          </span>
-          <button class="dashboard-sign-out" id="dashboard-sign-out" type="button" aria-label="Sair da conta" title="Sair">
-            <span aria-hidden="true">↪</span>
-          </button>
-        </div>
-      </aside>
-      <div class="dashboard-main">
-        <header class="dashboard-header">
-          <div>
-            <span class="dashboard-eyebrow">AnalyticsDashboard</span>
-            <h1>Desempenho e telemetria</h1>
-          </div>
-          <button class="dashboard-primary-button" type="button" disabled title="O simulador será migrado em seguida">
-            <span aria-hidden="true">▶</span>
-            Iniciar sessão
-          </button>
-        </header>
-        <p class="dashboard-global-status" id="dashboard-global-status" role="status" aria-live="polite" hidden></p>
-        <main class="dashboard-content" id="dashboard-content" aria-live="polite">
+  return createAppShell({
+    user,
+    activePage: 'dashboard',
+    eyebrow: 'AnalyticsDashboard',
+    title: 'Desempenho e telemetria',
+    headerAction: user.role === 'student'
+      ? `<a class="dashboard-primary-button" href="#simulator"><span aria-hidden="true">▶</span>Iniciar sessão</a>`
+      : '',
+    content: `<main class="dashboard-content" id="dashboard-content" aria-live="polite">
           <p class="dashboard-loading" role="status">Carregando seu desempenho…</p>
-        </main>
-      </div>
-    </div>`;
+        </main>`
+  });
 }
 
 function recentWeek(metrics: DashboardMetrics): Array<{ date: string; label: string; accuracy: number | null; attempts: number }> {
