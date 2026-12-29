@@ -16,6 +16,14 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'Ocorreu um erro inesperado na administração.';
 }
 
+function registeredUsersErrorText(error: unknown): string {
+  const detail = errorText(error);
+  if (/column\s+profiles\.email\s+does not exist/i.test(detail)) {
+    return `${detail}. Aplique supabase/migrations/006_admin_user_directory.sql no projeto Supabase.`;
+  }
+  return detail;
+}
+
 function parseQuestionForm(formData: FormData): CreateQuestionInput {
   const rawType = String(formData.get('type') ?? '');
   const rawDifficulty = String(formData.get('difficulty') ?? '');
@@ -141,17 +149,23 @@ export class AdminCrudController {
     this.messageKind = '';
     this.render();
     try {
-      const [questions, disciplines, users] = await Promise.all([
-        this.useCases.questions.list(),
-        this.useCases.disciplines.list(),
-        this.useCases.users.execute()
-      ]);
-      this.questions = questions;
-      this.disciplines = disciplines;
-      this.users = users;
-      this.dataLoaded = true;
+      try {
+        const [questions, disciplines] = await Promise.all([
+          this.useCases.questions.list(),
+          this.useCases.disciplines.list()
+        ]);
+        this.questions = questions;
+        this.disciplines = disciplines;
+        this.dataLoaded = true;
+      } catch (error) {
+        this.message = errorText(error);
+        this.messageKind = 'error';
+        return;
+      }
+
+      this.users = await this.useCases.users.execute();
     } catch (error) {
-      this.message = errorText(error);
+      this.message = registeredUsersErrorText(error);
       this.messageKind = 'error';
     } finally {
       this.busy = false;
@@ -175,17 +189,21 @@ export class AdminCrudController {
       this.message = successMessage;
       this.messageKind = 'success';
       try {
-        const [questions, disciplines, users] = await Promise.all([
+        const [questions, disciplines] = await Promise.all([
           this.useCases.questions.list(),
-          this.useCases.disciplines.list(),
-          this.useCases.users.execute()
+          this.useCases.disciplines.list()
         ]);
         this.questions = questions;
         this.disciplines = disciplines;
-        this.users = users;
         this.dataLoaded = true;
       } catch (error) {
-        this.message = `${successMessage} A lista não pôde ser atualizada: ${errorText(error)}`;
+        this.message = `${successMessage} As listas de questões e disciplinas não puderam ser atualizadas: ${errorText(error)}`;
+        this.messageKind = 'error';
+      }
+      try {
+        this.users = await this.useCases.users.execute();
+      } catch (error) {
+        this.message = `${this.message || successMessage} A lista de inscritos não pôde ser atualizada: ${registeredUsersErrorText(error)}`;
         this.messageKind = 'error';
       }
     } catch (error) {
@@ -237,6 +255,7 @@ export class AdminCrudController {
         }
         break;
       case 'new-discipline':
+      case 'create-first-discipline':
         this.activeTab = 'disciplines';
         this.disciplineEditorOpen = true;
         this.disciplineEditorId = null;
@@ -384,6 +403,28 @@ export class AdminCrudController {
   private handleChange(event: Event): void {
     if (event.target instanceof HTMLInputElement && event.target.id === 'admin-question-csv') {
       void this.previewCsv(event.target);
+      return;
+    }
+    if (event.target instanceof HTMLSelectElement && event.target.dataset.importDiscipline !== undefined) {
+      const preview = this.importPreview;
+      if (!preview || this.busy) return;
+      const mappings = { ...preview.disciplineMappings };
+      mappings[event.target.dataset.importDiscipline] = event.target.value;
+      try {
+        this.importPreview = parseQuestionCsv(
+          preview.rawContent,
+          preview.fileName,
+          this.disciplines,
+          new Set(this.questions.map((question) => question.id)),
+          mappings
+        );
+        this.message = '';
+        this.messageKind = '';
+      } catch (error) {
+        this.message = errorText(error);
+        this.messageKind = 'error';
+      }
+      this.render();
       return;
     }
     if (event.target instanceof HTMLInputElement && event.target.name === 'optionKey') {

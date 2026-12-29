@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(11);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data
@@ -90,6 +90,13 @@ select throws_ok(
   null,
   'student cannot insert answers outside the server-side submission function'
 );
+select throws_ok(
+  $$insert into public.disciplines (id, name, target_accuracy, is_published)
+    values ('student-created-discipline', 'Not allowed', 75, true)$$,
+  '42501',
+  null,
+  'student cannot create disciplines'
+);
 select is(
   (select is_correct from public.submit_answer('RLS-TEST-QUESTION', 'A', 9)),
   true,
@@ -108,6 +115,30 @@ select set_config(
   true
 );
 select is((select count(*)::integer from public.questions), 1, 'admin can read the question catalog');
+select lives_ok(
+  $$insert into public.disciplines (id, name, target_accuracy, is_published)
+    values ('admin-created-discipline', 'Admin-created discipline', 80, true)$$,
+  'admin can create disciplines'
+);
+select lives_ok(
+  $$insert into public.questions (
+      id, discipline_id, question_type, difficulty, source_ref, prompt,
+      options, correct_option, explanation, is_published
+    )
+    values (
+      'ADMIN-CREATED-QUESTION',
+      'admin-created-discipline',
+      'mc',
+      'medio',
+      'RLS test',
+      'Questão criada pelo admin?',
+      '{"A":"Sim","B":"Não"}',
+      'A',
+      '',
+      false
+    )$$,
+  'admin can create questions'
+);
 
 select * from finish();
 rollback;

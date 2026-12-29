@@ -119,6 +119,11 @@ function renderQuestionForm(state: AdminCrudState): string {
               </option>`).join('')}
           </select>
           ${state.disciplines.length ? '' : '<small>Cadastre uma disciplina antes de criar questões.</small>'}
+          ${state.disciplines.length ? '' : `
+            <button type="button" class="admin-secondary-button" data-action="create-first-discipline">
+              Cadastrar disciplina
+            </button>
+          `}
         </label>
         <div class="admin-field-grid">
           <label class="admin-field">
@@ -328,7 +333,11 @@ function renderRegisteredUsers(state: AdminCrudState): string {
     </section>`;
 }
 
-function renderImportPreview(preview: QuestionCsvPreview, busy: boolean): string {
+function renderImportPreview(
+  preview: QuestionCsvPreview,
+  disciplines: Discipline[],
+  busy: boolean
+): string {
   const rows = preview.questions.slice(0, 5).map((question) => `
     <tr>
       <td><code>${escapeHtml(question.id)}</code></td>
@@ -338,6 +347,24 @@ function renderImportPreview(preview: QuestionCsvPreview, busy: boolean): string
   const issues = preview.issues.slice(0, 20).map((issue) => `
     <li><strong>Registro ${issue.record}${issue.id ? ` · ${escapeHtml(issue.id)}` : ''}:</strong> ${escapeHtml(issue.message)}</li>
   `).join('');
+  const mappingIssueCount = preview.issues
+    .filter((issue) => issue.message.startsWith('Associe a disciplina')).length;
+  const otherIssueCount = preview.issues.length - mappingIssueCount;
+  const mappings = preview.externalDisciplineIds.map((sourceId) => {
+    const mappedId = preview.disciplineMappings[sourceId]
+      ?? (disciplines.some((discipline) => discipline.id === sourceId) ? sourceId : '');
+    return `
+      <label class="admin-import-mapping">
+        <span>${escapeHtml(sourceId)}</span>
+        <select data-import-discipline="${escapeHtml(sourceId)}" ${busy ? 'disabled' : ''}>
+          <option value="">Selecione a disciplina de destino</option>
+          ${disciplines.map((discipline) => `
+            <option value="${escapeHtml(discipline.id)}" ${discipline.id === mappedId ? 'selected' : ''}>
+              ${escapeHtml(discipline.name)} (${escapeHtml(discipline.id)})
+            </option>`).join('')}
+        </select>
+      </label>`;
+  }).join('');
 
   return `
     <section class="admin-import-panel" aria-labelledby="admin-import-title">
@@ -350,10 +377,19 @@ function renderImportPreview(preview: QuestionCsvPreview, busy: boolean): string
       </header>
       <p class="admin-import-file">${escapeHtml(preview.fileName)}</p>
       <p class="${preview.issues.length ? 'admin-import-invalid' : 'admin-import-valid'}" role="${preview.issues.length ? 'alert' : 'status'}">
-        ${preview.issues.length
-          ? `${preview.issues.length} registro(s) com erro. Corrija o arquivo para importar tudo de uma vez.`
+        ${preview.unmappedDisciplineIds.length
+          ? `${preview.unmappedDisciplineIds.length} tópico(s) aguardando associação${otherIssueCount ? `; ${otherIssueCount} outro(s) registro(s) precisam ser corrigidos no CSV` : ''}.`
+          : preview.issues.length
+            ? `${preview.issues.length} registro(s) com erro. Corrija o arquivo para importar tudo de uma vez.`
           : `${preview.questions.length} questão(ões) válidas. Serão criadas como rascunho para revisão.`}
       </p>
+      ${preview.externalDisciplineIds.length ? `
+        <div class="admin-import-mappings">
+          <strong>Associe os tópicos do arquivo às disciplinas do Vértice</strong>
+          <p>O CSV usa IDs de disciplina diferentes. Selecione o destino de cada tópico; tópicos repetidos compartilham a mesma associação.</p>
+          ${mappings}
+        </div>
+      ` : ''}
       ${preview.questions.length ? `
         <div class="admin-table-wrap">
           <table class="admin-table">
@@ -421,7 +457,7 @@ export function renderAdminPage(state: AdminCrudState): string {
       </div>
       <input id="admin-question-csv" type="file" accept=".csv,text/csv" hidden>
       ${state.message ? `<p class="admin-message is-${state.messageKind}" role="${state.messageKind === 'error' ? 'alert' : 'status'}">${escapeHtml(state.message)}</p>` : ''}
-      ${state.importPreview ? renderImportPreview(state.importPreview, state.busy) : ''}
+      ${state.importPreview ? renderImportPreview(state.importPreview, state.disciplines, state.busy) : ''}
       ${state.busy && !state.questions.length && !state.disciplines.length
         ? '<p class="study-status-card" role="status">Carregando o banco administrativo…</p>'
         : !state.dataLoaded

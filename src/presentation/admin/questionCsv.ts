@@ -10,6 +10,10 @@ export interface QuestionCsvIssue {
 
 export interface QuestionCsvPreview {
   fileName: string;
+  rawContent: string;
+  externalDisciplineIds: string[];
+  disciplineMappings: Record<string, string>;
+  unmappedDisciplineIds: string[];
   questions: CreateQuestionInput[];
   issues: QuestionCsvIssue[];
 }
@@ -96,13 +100,16 @@ export function parseQuestionCsv(
   content: string,
   fileName: string,
   disciplines: Discipline[],
-  existingIds: Set<string>
+  existingIds: Set<string>,
+  disciplineMappings: Record<string, string> = {}
 ): QuestionCsvPreview {
   const normalized = content.replace(/^\uFEFF/, '');
   const firstRecord = normalized.split(/\r?\n/, 1)[0] ?? '';
-  const delimiter = countHeaderDelimiters(firstRecord, ';') >= countHeaderDelimiters(firstRecord, ',')
-    ? ';'
-    : ',';
+  const delimiter = [';', ',', '\t'].reduce((selected, candidate) =>
+    countHeaderDelimiters(firstRecord, candidate) > countHeaderDelimiters(firstRecord, selected)
+      ? candidate
+      : selected
+  , ';');
   const rows = readCsvRows(normalized, delimiter);
   if (rows.length < 2) throw new Error('O arquivo precisa ter cabeçalho e pelo menos uma questão.');
 
@@ -123,6 +130,10 @@ export function parseQuestionCsv(
   const column = new Map(headers.map((header, index) => [header, index]));
   const disciplineIds = new Set(disciplines.map((discipline) => discipline.id));
   const seenIds = new Set(existingIds);
+  const externalDisciplineIds = [...new Set(rows.slice(1).map((cells) =>
+    (cells[column.get('discipline_id') ?? -1] ?? '').trim()
+  ).filter(Boolean))];
+  const unmappedDisciplineIds = new Set<string>();
   const questions: CreateQuestionInput[] = [];
   const issues: QuestionCsvIssue[] = [];
 
@@ -136,14 +147,19 @@ export function parseQuestionCsv(
       if (seenIds.has(id)) throw new Error('O identificador já existe no banco ou está repetido no arquivo.');
       seenIds.add(id);
 
-      const disciplineId = value('discipline_id');
+      const sourceDisciplineId = value('discipline_id');
+      if (!sourceDisciplineId) throw new Error('discipline_id é obrigatório.');
+      const disciplineId = disciplineMappings[sourceDisciplineId]
+        ?? (disciplineIds.has(sourceDisciplineId) ? sourceDisciplineId : '');
       if (!disciplineIds.has(disciplineId)) {
-        throw new Error(`A disciplina "${disciplineId}" não está cadastrada.`);
+        unmappedDisciplineIds.add(sourceDisciplineId);
+        throw new Error(`Associe a disciplina "${sourceDisciplineId}" a uma disciplina do Vértice.`);
       }
 
-      const rawType = value('type');
-      if (!isQuestionType(rawType)) throw new Error('type deve ser mc ou tf.');
-      const rawDifficulty = value('difficulty');
+      const rawType = value('type').toLocaleLowerCase('pt-BR');
+      const normalizedType = rawType === 'ce' ? 'tf' : rawType;
+      if (!isQuestionType(normalizedType)) throw new Error('type deve ser mc, tf ou ce.');
+      const rawDifficulty = value('difficulty').toLocaleLowerCase('pt-BR');
       if (!isDifficulty(rawDifficulty)) throw new Error('difficulty deve ser facil, medio ou dificil.');
 
       const options: Record<string, string> = Object.create(null) as Record<string, string>;
@@ -155,7 +171,7 @@ export function parseQuestionCsv(
       const question: CreateQuestionInput = {
         id,
         disciplineId,
-        type: rawType,
+        type: normalizedType,
         difficulty: rawDifficulty,
         source: value('source'),
         prompt: value('prompt'),
@@ -176,5 +192,13 @@ export function parseQuestionCsv(
     }
   });
 
-  return { fileName, questions, issues };
+  return {
+    fileName,
+    rawContent: content,
+    externalDisciplineIds,
+    disciplineMappings: { ...disciplineMappings },
+    unmappedDisciplineIds: [...unmappedDisciplineIds],
+    questions,
+    issues
+  };
 }

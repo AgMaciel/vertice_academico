@@ -31,6 +31,46 @@ describe('parseQuestionCsv', () => {
     });
   });
 
+  it('accepts tab-separated Cebraspe-style exports', () => {
+    const tsv = [
+      'id\tdiscipline_id\ttype\tdifficulty\tsource\tprompt\toption_a\toption_b\toption_c\toption_d\tcorrect_option\texplanation\ttags',
+      'QST-ANPD-001\tregimento-anpd\tce\tfacil\tProva de exemplo\tEnunciado de teste\tCerto (C)\tErrado (E)\t\t\tB\t\tANPD'
+    ].join('\r\n');
+
+    const preview = parseQuestionCsv(tsv, 'questoes.csv', [{
+      ...disciplines[0]!,
+      id: 'regimento-anpd',
+      name: 'Regimento Interno ANPD'
+    }], new Set());
+
+    expect(preview.issues).toEqual([]);
+    expect(preview.questions[0]).toMatchObject({
+      id: 'QST-ANPD-001',
+      type: 'tf',
+      correctOption: 'B',
+      options: { A: 'Certo (C)', B: 'Errado (E)' },
+      isPublished: false
+    });
+  });
+
+  it('lets an administrator map an external topic ID to an existing discipline', () => {
+    const tsv = [
+      'id\tdiscipline_id\ttype\tdifficulty\tsource\tprompt\toption_a\toption_b\tcorrect_option',
+      'QST-001\tassunto-externo\tce\tmedio\tFonte\tEnunciado\tCerto\tErrado\tA'
+    ].join('\n');
+
+    const initialPreview = parseQuestionCsv(tsv, 'questoes.csv', disciplines, new Set());
+    const mappedPreview = parseQuestionCsv(tsv, 'questoes.csv', disciplines, new Set(), {
+      'assunto-externo': 'lgpd-encarregado'
+    });
+
+    expect(initialPreview.unmappedDisciplineIds).toEqual(['assunto-externo']);
+    expect(initialPreview.issues[0]?.message).toContain('Associe a disciplina');
+    expect(mappedPreview.unmappedDisciplineIds).toEqual([]);
+    expect(mappedPreview.issues).toEqual([]);
+    expect(mappedPreview.questions[0]?.disciplineId).toBe('lgpd-encarregado');
+  });
+
   it('reports duplicate IDs and invalid discipline references without importing partial data', () => {
     const csv = [
       'id,discipline_id,type,difficulty,source,prompt,option_a,option_b,correct_option',
@@ -52,7 +92,7 @@ describe('parseQuestionCsv', () => {
     ].join('\n');
 
     expect(parseQuestionCsv(csv, 'questoes.csv', disciplines, new Set()).issues[0]?.message)
-      .toContain('não está cadastrada');
+      .toContain('Associe a disciplina');
     expect(() => parseQuestionCsv('id;prompt\nQST-1;"aspas abertas', 'questoes.csv', disciplines, new Set()))
       .toThrow('aspas sem fechamento');
   });

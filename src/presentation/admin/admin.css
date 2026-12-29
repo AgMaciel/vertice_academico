@@ -140,6 +140,55 @@
   line-height: 1.5;
 }
 
+.admin-import-mappings {
+  display: flex;
+  max-height: 340px;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  background: var(--surface-low);
+}
+
+.admin-import-mappings > strong {
+  color: var(--on-surface);
+  font-size: 12px;
+}
+
+.admin-import-mappings > p {
+  margin: 0 0 4px;
+  color: var(--on-surface-variant);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.admin-import-mapping {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(220px, 1.2fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.admin-import-mapping > span {
+  overflow-wrap: anywhere;
+  color: var(--on-surface);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.admin-import-mapping select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  color: var(--on-surface);
+  background: #fff;
+  font: inherit;
+}
+
 .admin-list-panel {
   display: flex;
   flex-direction: column;

@@ -50,6 +50,10 @@ describe('renderAdminPage', () => {
       ...state,
       importPreview: {
         fileName: 'questoes.csv',
+        rawContent: '',
+        externalDisciplineIds: [],
+        disciplineMappings: {},
+        unmappedDisciplineIds: [],
         questions: [],
         issues: [{ record: 2, id: 'QST-2', message: '<script>erro</script>' }]
       }
@@ -60,6 +64,16 @@ describe('renderAdminPage', () => {
     expect(markup).toContain('disabled>');
     expect(markup).toContain('&lt;script&gt;erro&lt;/script&gt;');
     expect(markup).not.toContain('<script>erro');
+  });
+
+  it('offers a path to create a discipline when manual question creation needs one', () => {
+    const markup = renderAdminPage({
+      ...state,
+      questionEditorOpen: true
+    });
+
+    expect(markup).toContain('Cadastre uma disciplina antes de criar questões.');
+    expect(markup).toContain('data-action="create-first-discipline"');
   });
 
   it('renders the registered users tab with escaped personal information', () => {
