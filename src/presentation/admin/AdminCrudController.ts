@@ -2,6 +2,7 @@ import type { ManageDisciplines } from '../../application/use-cases/admin/Manage
 import type { ManageQuestions } from '../../application/use-cases/admin/ManageQuestions.js';
 import type { ListRegisteredUsers } from '../../application/use-cases/admin/ListRegisteredUsers.js';
 import type { CreateDisciplineInput } from '../../domain/entities/Discipline.js';
+import type { CreateCourseInput } from '../../domain/entities/Course.js';
 import type { CreateQuestionInput, Difficulty, QuestionType } from '../../domain/entities/Question.js';
 import { renderAdminPage, type AdminCrudState, type AdminTab } from './AdminCrudView.js';
 import { parseQuestionCsv, QUESTION_CSV_TEMPLATE } from './questionCsv.js';
@@ -9,11 +10,33 @@ import { parseQuestionCsv, QUESTION_CSV_TEMPLATE } from './questionCsv.js';
 interface AdminUseCases {
   questions: ManageQuestions;
   disciplines: ManageDisciplines;
+  courses: {
+    list(): Promise<AdminCrudState['courses']>;
+    create(input: CreateCourseInput): Promise<unknown>;
+    update(id: string, input: Partial<Omit<CreateCourseInput, 'id'>>): Promise<unknown>;
+    delete(id: string): Promise<void>;
+  };
   users: ListRegisteredUsers;
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : 'Ocorreu um erro inesperado na administração.';
+  const detail = error instanceof Error ? error.message : 'Ocorreu um erro inesperado na administração.';
+  if (/permission denied for table (disciplines|questions)/i.test(detail)) {
+    return `${detail}. Aplique supabase/migrations/007_admin_catalog_write_grants.sql e confirme que sua conta tem papel de administrador.`;
+  }
+  if (/permission denied for table courses/i.test(detail)) {
+    return `${detail}. Aplique supabase/migrations/008_courses_and_course_disciplines.sql e confirme que sua conta tem papel de administrador.`;
+  }
+  if (/row-level security policy/i.test(detail)) {
+    return `${detail}. Confirme que a conta conectada tem papel de administrador no Supabase e entre novamente.`;
+  }
+  if (
+    /relation ["']?public\.courses["']? does not exist|vw_published_courses|could not find the table ['"]?public\.courses/i.test(detail)
+    || /column ["']?course_id["']? .*does not exist/i.test(detail)
+  ) {
+    return `${detail}. Aplique supabase/migrations/008_courses_and_course_disciplines.sql.`;
+  }
+  return detail;
 }
 
 function registeredUsersErrorText(error: unknown): string {
@@ -63,6 +86,16 @@ function parseQuestionForm(formData: FormData): CreateQuestionInput {
   };
 }
 
+function parseCourseForm(formData: FormData): CreateCourseInput {
+  return {
+    id: String(formData.get('id') ?? '').trim(),
+    title: String(formData.get('title') ?? '').trim(),
+    category: String(formData.get('category') ?? '').trim(),
+    description: String(formData.get('description') ?? '').trim(),
+    isPublished: formData.has('isPublished')
+  };
+}
+
 function updateCorrectOptionSelect(form: HTMLFormElement): void {
   const select = form.querySelector<HTMLSelectElement>('select[name="correctOption"]');
   if (!select) return;
@@ -86,6 +119,7 @@ export class AdminCrudController {
   private root: HTMLElement | null = null;
   private questions: AdminCrudState['questions'] = [];
   private disciplines: AdminCrudState['disciplines'] = [];
+  private courses: AdminCrudState['courses'] = [];
   private users: AdminCrudState['users'] = [];
   private activeTab: AdminTab = 'questions';
   private search = '';
@@ -94,6 +128,8 @@ export class AdminCrudController {
   private questionEditorId: string | null = null;
   private disciplineEditorOpen = false;
   private disciplineEditorId: string | null = null;
+  private courseEditorOpen = false;
+  private courseEditorId: string | null = null;
   private message = '';
   private messageKind: AdminCrudState['messageKind'] = '';
   private busy = false;
@@ -123,6 +159,7 @@ export class AdminCrudController {
     return {
       questions: this.questions,
       disciplines: this.disciplines,
+      courses: this.courses,
       users: this.users,
       activeTab: this.activeTab,
       search: this.search,
@@ -131,6 +168,8 @@ export class AdminCrudController {
       questionEditorId: this.questionEditorId,
       disciplineEditorOpen: this.disciplineEditorOpen,
       disciplineEditorId: this.disciplineEditorId,
+      courseEditorOpen: this.courseEditorOpen,
+      courseEditorId: this.courseEditorId,
       message: this.message,
       messageKind: this.messageKind,
       busy: this.busy,
@@ -150,12 +189,14 @@ export class AdminCrudController {
     this.render();
     try {
       try {
-        const [questions, disciplines] = await Promise.all([
+        const [questions, disciplines, courses] = await Promise.all([
           this.useCases.questions.list(),
-          this.useCases.disciplines.list()
+          this.useCases.disciplines.list(),
+          this.useCases.courses.list()
         ]);
         this.questions = questions;
         this.disciplines = disciplines;
+        this.courses = courses;
         this.dataLoaded = true;
       } catch (error) {
         this.message = errorText(error);
@@ -189,12 +230,14 @@ export class AdminCrudController {
       this.message = successMessage;
       this.messageKind = 'success';
       try {
-        const [questions, disciplines] = await Promise.all([
+        const [questions, disciplines, courses] = await Promise.all([
           this.useCases.questions.list(),
-          this.useCases.disciplines.list()
+          this.useCases.disciplines.list(),
+          this.useCases.courses.list()
         ]);
         this.questions = questions;
         this.disciplines = disciplines;
+        this.courses = courses;
         this.dataLoaded = true;
       } catch (error) {
         this.message = `${successMessage} As listas de questões e disciplinas não puderam ser atualizadas: ${errorText(error)}`;
@@ -223,8 +266,8 @@ export class AdminCrudController {
 
     switch (button.dataset.action) {
       case 'tab':
-        this.activeTab = button.dataset.tab === 'disciplines'
-          ? 'disciplines'
+        this.activeTab = button.dataset.tab === 'disciplines' || button.dataset.tab === 'courses'
+          ? button.dataset.tab
           : button.dataset.tab === 'users' ? 'users' : 'questions';
         this.message = '';
         this.render();
@@ -243,6 +286,26 @@ export class AdminCrudController {
         this.message = '';
         this.render();
         break;
+      case 'toggle-question-publication': {
+        const question = this.questions.find((item) => item.id === id);
+        if (!question) {
+          this.message = 'A questão selecionada não foi encontrada.';
+          this.messageKind = 'error';
+          this.render();
+          break;
+        }
+        const isPublished = !question.isPublished;
+        void this.mutate(
+          () => this.useCases.questions.update(question.id, { isPublished }),
+          isPublished ? 'Questão publicada no simulador.' : 'Questão retirada do simulador.',
+          () => {
+            this.questions = this.questions.map((item) =>
+              item.id === question.id ? { ...item, isPublished } : item
+            );
+          }
+        );
+        break;
+      }
       case 'delete-question':
         if (globalThis.confirm(`Excluir a questão "${id}"?`)) {
           void this.mutate(
@@ -269,6 +332,31 @@ export class AdminCrudController {
         this.message = '';
         this.render();
         break;
+      case 'new-course':
+        this.activeTab = 'courses';
+        this.courseEditorOpen = true;
+        this.courseEditorId = null;
+        this.message = '';
+        this.render();
+        break;
+      case 'edit-course':
+        this.activeTab = 'courses';
+        this.courseEditorOpen = true;
+        this.courseEditorId = id;
+        this.message = '';
+        this.render();
+        break;
+      case 'delete-course':
+        if (globalThis.confirm(`Excluir o curso "${id}"? As disciplinas vinculadas ficarão sem curso.`)) {
+          void this.mutate(
+            () => this.useCases.courses.delete(id),
+            'Curso excluído.',
+            () => {
+              if (this.courseEditorId === id) this.courseEditorOpen = false;
+            }
+          );
+        }
+        break;
       case 'delete-discipline':
         if (globalThis.confirm(`Excluir a disciplina "${id}"? Questões vinculadas podem impedir a exclusão.`)) {
           void this.mutate(
@@ -283,6 +371,7 @@ export class AdminCrudController {
       case 'close-editor':
         this.questionEditorOpen = false;
         this.disciplineEditorOpen = false;
+        this.courseEditorOpen = false;
         this.message = '';
         this.render();
         break;
@@ -338,6 +427,8 @@ export class AdminCrudController {
       void this.saveQuestion(new FormData(form));
     } else if (form.id === 'admin-discipline-form') {
       void this.saveDiscipline(new FormData(form));
+    } else if (form.id === 'admin-course-form') {
+      void this.saveCourse(new FormData(form));
     }
   }
 
@@ -379,6 +470,7 @@ export class AdminCrudController {
   private async saveDiscipline(formData: FormData): Promise<void> {
     const input: CreateDisciplineInput = {
       id: String(formData.get('id') ?? '').trim(),
+      courseId: String(formData.get('courseId') ?? '').trim() || null,
       name: String(formData.get('name') ?? '').trim(),
       targetAccuracy: Number(formData.get('targetAccuracy')),
       isPublished: formData.has('isPublished')
@@ -387,6 +479,7 @@ export class AdminCrudController {
     await this.mutate(
       () => id
         ? this.useCases.disciplines.update(id, {
+            courseId: input.courseId,
             name: input.name,
             targetAccuracy: input.targetAccuracy,
             isPublished: input.isPublished
@@ -396,6 +489,26 @@ export class AdminCrudController {
       () => {
         this.disciplineEditorOpen = false;
         this.disciplineEditorId = null;
+      }
+    );
+  }
+
+  private async saveCourse(formData: FormData): Promise<void> {
+    const input = parseCourseForm(formData);
+    const id = this.courseEditorId;
+    await this.mutate(
+      () => id
+        ? this.useCases.courses.update(id, {
+            title: input.title,
+            category: input.category,
+            description: input.description,
+            isPublished: input.isPublished
+          })
+        : this.useCases.courses.create(input),
+      id ? 'Curso atualizado.' : 'Curso criado.',
+      () => {
+        this.courseEditorOpen = false;
+        this.courseEditorId = null;
       }
     );
   }
@@ -498,6 +611,7 @@ export class AdminCrudController {
     const backup = {
       formatVersion: 1,
       exportedAt: new Date().toISOString(),
+      courses: this.courses,
       disciplines: this.disciplines,
       questions: this.questions
     };

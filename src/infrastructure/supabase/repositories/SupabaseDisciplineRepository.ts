@@ -7,6 +7,7 @@ import { throwIfSupabaseError } from '../errors.js';
 function mapDiscipline(row: Database['public']['Tables']['disciplines']['Row']): Discipline {
   return {
     id: row.id,
+    courseId: row.course_id,
     name: row.name,
     targetAccuracy: row.target_accuracy,
     isPublished: row.is_published,
@@ -35,6 +36,7 @@ export class SupabaseDisciplineRepository implements DisciplineRepository {
       .from('disciplines')
       .insert({
         id: input.id,
+        course_id: input.courseId,
         name: input.name,
         target_accuracy: input.targetAccuracy,
         is_published: input.isPublished
@@ -48,6 +50,7 @@ export class SupabaseDisciplineRepository implements DisciplineRepository {
 
   async update(id: string, input: UpdateDisciplineInput): Promise<Discipline> {
     const patch: Database['public']['Tables']['disciplines']['Update'] = {};
+    if (input.courseId !== undefined) patch.course_id = input.courseId;
     if (input.name !== undefined) patch.name = input.name;
     if (input.targetAccuracy !== undefined) patch.target_accuracy = input.targetAccuracy;
     if (input.isPublished !== undefined) patch.is_published = input.isPublished;

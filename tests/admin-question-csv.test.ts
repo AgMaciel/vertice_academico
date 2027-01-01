@@ -4,6 +4,7 @@ import { parseQuestionCsv } from '../src/presentation/admin/questionCsv.js';
 
 const disciplines: Discipline[] = [{
   id: 'lgpd-encarregado',
+  courseId: null,
   name: 'LGPD & Encarregado',
   targetAccuracy: 80,
   isPublished: true,

@@ -168,7 +168,11 @@ export function renderStudyQuestion(
       ? '<p class="study-skip-note">Questão pulada. Você ainda pode respondê-la antes de encerrar a sessão.</p>'
       : '';
   const progress = Math.round(((run.currentIndex + 1) / run.questions.length) * 100);
-  const countAnswered = Object.values(run.outcomes).filter((item) => item.status !== 'skipped').length;
+  const answerOutcomes = Object.values(run.outcomes)
+    .filter((item) => item.status === 'correct' || item.status === 'incorrect');
+  const countAnswered = answerOutcomes.length;
+  const countCorrect = answerOutcomes.filter((item) => item.status === 'correct').length;
+  const accuracy = countAnswered ? Math.round((countCorrect / countAnswered) * 100) : null;
   const questionNumber = String(run.currentIndex + 1).padStart(2, '0');
 
   return `
@@ -237,6 +241,16 @@ export function renderStudyQuestion(
           <span><i class="is-incorrect"></i>Erro</span>
           <span><i class="is-skipped"></i>Pulada</span>
           <span><i class="is-pending"></i>Pendente</span>
+        </div>
+        <div class="study-session-stats">
+          <div>
+            <span>Acertos parciais</span>
+            <strong>${countCorrect} / ${countAnswered} (${accuracy === null ? '—' : `${accuracy}%`})</strong>
+          </div>
+          <div>
+            <span>Sessão ID</span>
+            <code>#${escapeHtml(run.sessionId.slice(0, 8))}</code>
+          </div>
         </div>
         <div class="study-session-actions">
           <span>${countAnswered} respondida(s)</span>

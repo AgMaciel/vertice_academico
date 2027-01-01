@@ -10,13 +10,17 @@ type Table<Row, Insert, Update = Partial<Insert>> = {
 export interface Database {
   public: {
     Tables: {
+      courses: Table<
+        { id: string; title: string; category: string; description: string; is_published: boolean; created_at: string; updated_at: string },
+        { id: string; title: string; category: string; description: string; is_published?: boolean }
+      >;
       profiles: Table<
         { id: string; display_name: string; email: string | null; role: 'admin' | 'student'; created_at: string; updated_at: string },
         { id: string; display_name?: string; email?: string | null; role?: 'admin' | 'student' }
       >;
       disciplines: Table<
-        { id: string; name: string; target_accuracy: number; is_published: boolean; created_at: string; updated_at: string },
-        { id: string; name: string; target_accuracy?: number; is_published?: boolean }
+        { id: string; course_id: string | null; name: string; target_accuracy: number; is_published: boolean; created_at: string; updated_at: string },
+        { id: string; course_id?: string | null; name: string; target_accuracy?: number; is_published?: boolean }
       >;
       questions: Table<
         {
@@ -82,6 +86,16 @@ export interface Database {
       >;
     };
     Views: {
+      vw_published_courses: {
+        Row: {
+          id: string;
+          title: string;
+          category: string;
+          description: string;
+          question_count: number;
+        };
+        Relationships: [];
+      };
       vw_published_questions: {
         Row: {
           id: string;

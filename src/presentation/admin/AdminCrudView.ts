@@ -1,14 +1,16 @@
 import type { Discipline } from '../../domain/entities/Discipline.js';
+import type { Course } from '../../domain/entities/Course.js';
 import type { Difficulty, Question } from '../../domain/entities/Question.js';
 import type { RegisteredUser } from '../../application/ports/RegisteredUserRepository.js';
 import type { QuestionCsvPreview } from './questionCsv.js';
 import { escapeHtml } from '../escapeHtml.js';
 
-export type AdminTab = 'questions' | 'disciplines' | 'users';
+export type AdminTab = 'questions' | 'disciplines' | 'courses' | 'users';
 
 export interface AdminCrudState {
   questions: Question[];
   disciplines: Discipline[];
+  courses: Course[];
   users: RegisteredUser[];
   activeTab: AdminTab;
   search: string;
@@ -17,6 +19,8 @@ export interface AdminCrudState {
   questionEditorId: string | null;
   disciplineEditorOpen: boolean;
   disciplineEditorId: string | null;
+  courseEditorOpen: boolean;
+  courseEditorId: string | null;
   message: string;
   messageKind: 'success' | 'error' | '';
   busy: boolean;
@@ -64,6 +68,9 @@ function renderQuestionRows(state: AdminCrudState): string {
         <td>${escapeHtml(disciplineName)}</td>
         <td><span class="admin-difficulty is-${question.difficulty}">${difficulty}</span></td>
         <td class="admin-table-actions">
+          <button type="button" class="admin-icon-button" data-action="toggle-question-publication" data-id="${escapeHtml(question.id)}" aria-label="${question.isPublished ? 'Retirar questão do simulador' : 'Publicar questão no simulador'}" ${state.busy ? 'disabled' : ''}>
+            ${question.isPublished ? 'Despublicar' : 'Publicar'}
+          </button>
           <button type="button" class="admin-icon-button" data-action="edit-question" data-id="${escapeHtml(question.id)}" aria-label="Editar questão ${escapeHtml(question.id)}" ${state.busy ? 'disabled' : ''}>Editar</button>
           <button type="button" class="admin-icon-button is-danger" data-action="delete-question" data-id="${escapeHtml(question.id)}" aria-label="Excluir questão ${escapeHtml(question.id)}" ${state.busy ? 'disabled' : ''}>Excluir</button>
         </td>
@@ -222,11 +229,12 @@ function renderQuestionList(state: AdminCrudState): string {
 
 function renderDisciplineRows(state: AdminCrudState): string {
   if (!state.disciplines.length) {
-    return '<tr><td class="admin-table-empty" colspan="4">Ainda não há disciplinas cadastradas.</td></tr>';
+    return '<tr><td class="admin-table-empty" colspan="5">Ainda não há disciplinas cadastradas.</td></tr>';
   }
   return state.disciplines.map((discipline) => `
     <tr>
       <td><strong>${escapeHtml(discipline.name)}</strong><code>${escapeHtml(discipline.id)}</code></td>
+      <td>${escapeHtml(state.courses.find((course) => course.id === discipline.courseId)?.title ?? 'Sem curso')}</td>
       <td>${discipline.targetAccuracy}%</td>
       <td><span class="admin-publication ${discipline.isPublished ? 'is-published' : ''}">${discipline.isPublished ? 'Publicada' : 'Rascunho'}</span></td>
       <td class="admin-table-actions">
@@ -234,6 +242,83 @@ function renderDisciplineRows(state: AdminCrudState): string {
         <button type="button" class="admin-icon-button is-danger" data-action="delete-discipline" data-id="${escapeHtml(discipline.id)}" aria-label="Excluir disciplina ${escapeHtml(discipline.name)}" ${state.busy ? 'disabled' : ''}>Excluir</button>
       </td>
     </tr>`).join('');
+}
+
+function renderCourseRows(state: AdminCrudState): string {
+  if (!state.courses.length) {
+    return '<tr><td class="admin-table-empty" colspan="4">Ainda não há cursos cadastrados.</td></tr>';
+  }
+  return state.courses.map((course) => {
+    const disciplineCount = state.disciplines.filter((discipline) => discipline.courseId === course.id).length;
+    return `
+      <tr>
+        <td><strong>${escapeHtml(course.title)}</strong><code>${escapeHtml(course.id)}</code></td>
+        <td>${escapeHtml(course.category)}</td>
+        <td><span class="admin-publication ${course.isPublished ? 'is-published' : ''}">${course.isPublished ? 'Publicado' : 'Rascunho'}</span><small>${disciplineCount} disciplina(s)</small></td>
+        <td class="admin-table-actions">
+          <button type="button" class="admin-icon-button" data-action="edit-course" data-id="${escapeHtml(course.id)}" aria-label="Editar curso ${escapeHtml(course.title)}" ${state.busy ? 'disabled' : ''}>Editar</button>
+          <button type="button" class="admin-icon-button is-danger" data-action="delete-course" data-id="${escapeHtml(course.id)}" aria-label="Excluir curso ${escapeHtml(course.title)}" ${state.busy ? 'disabled' : ''}>Excluir</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function renderCourseForm(state: AdminCrudState): string {
+  const course = state.courseEditorId
+    ? state.courses.find((item) => item.id === state.courseEditorId) ?? null
+    : null;
+  return `
+    <aside class="admin-editor-panel">
+      <header class="admin-editor-heading">
+        <div>
+          <span class="dashboard-eyebrow">${course ? 'UpdateCourse' : 'CreateCourse'}</span>
+          <h2>${course ? 'Editar curso' : 'Novo curso'}</h2>
+        </div>
+        <button type="button" class="admin-close-button" data-action="close-editor" aria-label="Fechar editor">×</button>
+      </header>
+      <form class="admin-editor-form" id="admin-course-form">
+        <label class="admin-field">
+          <span>Identificador (slug)</span>
+          <input name="id" value="${escapeHtml(course?.id ?? '')}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required ${course ? 'readonly' : ''} placeholder="ex.: direito-constitucional">
+          <small>Use letras minúsculas, números e hífens.</small>
+        </label>
+        <label class="admin-field">
+          <span>Título do card</span>
+          <input name="title" value="${escapeHtml(course?.title ?? '')}" maxlength="180" required>
+        </label>
+        <label class="admin-field">
+          <span>Categoria</span>
+          <input name="category" value="${escapeHtml(course?.category ?? '')}" maxlength="80" required placeholder="ex.: Novo · Direito">
+        </label>
+        <label class="admin-field">
+          <span>Descrição</span>
+          <textarea name="description" rows="4" maxlength="500" required>${escapeHtml(course?.description ?? '')}</textarea>
+        </label>
+        <label class="admin-check-field">
+          <input name="isPublished" type="checkbox" ${(course?.isPublished ?? false) ? 'checked' : ''}>
+          <span>Exibir card na página inicial</span>
+        </label>
+        <footer class="admin-editor-actions">
+          <button type="button" class="admin-secondary-button" data-action="close-editor" ${state.busy ? 'disabled' : ''}>Descartar</button>
+          <button type="submit" class="dashboard-primary-button" ${state.busy ? 'disabled' : ''}>
+            ${state.busy ? 'Salvando…' : course ? 'Salvar alterações' : 'Criar curso'}
+          </button>
+        </footer>
+      </form>
+    </aside>`;
+}
+
+function renderCourseList(state: AdminCrudState): string {
+  return `
+    <section class="admin-list-panel">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th scope="col">Curso / card</th><th scope="col">Categoria</th><th scope="col">Status / disciplinas</th><th scope="col">Ações</th></tr></thead>
+          <tbody>${renderCourseRows(state)}</tbody>
+        </table>
+      </div>
+      <p class="admin-list-count">${state.courses.length} curso(s)</p>
+    </section>`;
 }
 
 function renderDisciplineForm(state: AdminCrudState): string {
@@ -258,6 +343,16 @@ function renderDisciplineForm(state: AdminCrudState): string {
         <label class="admin-field">
           <span>Nome da disciplina</span>
           <input name="name" value="${escapeHtml(discipline?.name ?? '')}" maxlength="180" required>
+        </label>
+        <label class="admin-field">
+          <span>Curso</span>
+          <select name="courseId">
+            <option value="">Sem curso vinculado</option>
+            ${state.courses.map((course) => `
+              <option value="${escapeHtml(course.id)}" ${course.id === discipline?.courseId ? 'selected' : ''}>
+                ${escapeHtml(course.title)}
+              </option>`).join('')}
+          </select>
         </label>
         <label class="admin-field">
           <span>Meta de acurácia (%)</span>
@@ -285,6 +380,7 @@ function renderDisciplineList(state: AdminCrudState): string {
           <thead>
             <tr>
               <th scope="col">Disciplina</th>
+              <th scope="col">Curso</th>
               <th scope="col">Meta</th>
               <th scope="col">Status</th>
               <th scope="col">Ações</th>
@@ -415,17 +511,20 @@ function renderImportPreview(
 
 export function renderAdminPage(state: AdminCrudState): string {
   const isQuestions = state.activeTab === 'questions';
+  const isCourses = state.activeTab === 'courses';
   const isUsers = state.activeTab === 'users';
-  const editorOpen = isQuestions ? state.questionEditorOpen : state.disciplineEditorOpen;
+  const editorOpen = isQuestions ? state.questionEditorOpen : isCourses
+    ? state.courseEditorOpen
+    : state.disciplineEditorOpen;
   const list = isUsers
     ? renderRegisteredUsers(state)
-    : isQuestions ? renderQuestionList(state) : renderDisciplineList(state);
+    : isQuestions ? renderQuestionList(state) : isCourses ? renderCourseList(state) : renderDisciplineList(state);
   const editor = editorOpen
-    ? isQuestions ? renderQuestionForm(state) : renderDisciplineForm(state)
+    ? isQuestions ? renderQuestionForm(state) : isCourses ? renderCourseForm(state) : renderDisciplineForm(state)
     : `<aside class="admin-editor-panel admin-editor-empty">
-        <span class="dashboard-eyebrow">${isQuestions ? 'QuestionRepository' : 'DisciplineRepository'}</span>
-        <h2>${isQuestions ? 'Selecione uma questão' : 'Selecione uma disciplina'}</h2>
-        <p>Edite um item da tabela ou crie um novo para manter o banco de estudos atualizado.</p>
+        <span class="dashboard-eyebrow">${isQuestions ? 'QuestionRepository' : isCourses ? 'CourseRepository' : 'DisciplineRepository'}</span>
+        <h2>${isQuestions ? 'Selecione uma questão' : isCourses ? 'Selecione um curso' : 'Selecione uma disciplina'}</h2>
+        <p>Edite um item da tabela ou crie um novo para manter o catálogo atualizado.</p>
       </aside>`;
 
   return `
@@ -435,8 +534,11 @@ export function renderAdminPage(state: AdminCrudState): string {
           <button type="button" role="tab" aria-selected="${isQuestions}" class="${isQuestions ? 'is-active' : ''}" data-action="tab" data-tab="questions">
             Questões (${state.questions.length})
           </button>
-          <button type="button" role="tab" aria-selected="${!isQuestions && !isUsers}" class="${!isQuestions && !isUsers ? 'is-active' : ''}" data-action="tab" data-tab="disciplines">
+          <button type="button" role="tab" aria-selected="${state.activeTab === 'disciplines'}" class="${state.activeTab === 'disciplines' ? 'is-active' : ''}" data-action="tab" data-tab="disciplines">
             Disciplinas (${state.disciplines.length})
+          </button>
+          <button type="button" role="tab" aria-selected="${isCourses}" class="${isCourses ? 'is-active' : ''}" data-action="tab" data-tab="courses">
+            Cursos (${state.courses.length})
           </button>
           <button type="button" role="tab" aria-selected="${isUsers}" class="${isUsers ? 'is-active' : ''}" data-action="tab" data-tab="users">
             Inscritos (${state.users.length})
@@ -449,8 +551,8 @@ export function renderAdminPage(state: AdminCrudState): string {
           ` : ''}
           <button type="button" class="admin-secondary-button" data-action="export-backup" ${state.busy ? 'disabled' : ''}>Exportar backup JSON</button>
           ${isUsers ? '' : `
-            <button type="button" class="dashboard-primary-button" data-action="${isQuestions ? 'new-question' : 'new-discipline'}" ${state.busy ? 'disabled' : ''}>
-              + ${isQuestions ? 'Nova questão' : 'Nova disciplina'}
+            <button type="button" class="dashboard-primary-button" data-action="${isQuestions ? 'new-question' : isCourses ? 'new-course' : 'new-discipline'}" ${state.busy ? 'disabled' : ''}>
+              + ${isQuestions ? 'Nova questão' : isCourses ? 'Novo curso' : 'Nova disciplina'}
             </button>
           `}
         </div>
@@ -458,7 +560,7 @@ export function renderAdminPage(state: AdminCrudState): string {
       <input id="admin-question-csv" type="file" accept=".csv,text/csv" hidden>
       ${state.message ? `<p class="admin-message is-${state.messageKind}" role="${state.messageKind === 'error' ? 'alert' : 'status'}">${escapeHtml(state.message)}</p>` : ''}
       ${state.importPreview ? renderImportPreview(state.importPreview, state.disciplines, state.busy) : ''}
-      ${state.busy && !state.questions.length && !state.disciplines.length
+      ${state.busy && !state.questions.length && !state.disciplines.length && !state.courses.length
         ? '<p class="study-status-card" role="status">Carregando o banco administrativo…</p>'
         : !state.dataLoaded
           ? '<section class="study-status-card" role="status"><p>Não foi possível carregar os dados administrativos.</p><button type="button" class="admin-secondary-button" data-action="retry-load">Tentar novamente</button></section>'

@@ -147,6 +147,18 @@ input:focus-visible {
   gap: 14px;
 }
 
+.course-catalog-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  color: var(--on-primary);
+  background: var(--primary-container);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .course-card {
   display: flex;
   min-height: 158px;

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AuthGateway, AuthenticatedUser } from '../src/application/ports/AuthGateway.js';
 import type { DisciplineRepository, QuestionRepository } from '../src/application/ports/QuestionRepository.js';
 import type { RegisteredUserRepository } from '../src/application/ports/RegisteredUserRepository.js';
+import type { CourseRepository } from '../src/application/ports/CourseRepository.js';
+import type { CreateCourseInput } from '../src/domain/entities/Course.js';
 import type { Question } from '../src/domain/entities/Question.js';
+import { ManageCourses } from '../src/application/use-cases/admin/ManageCourses.js';
 import { ManageDisciplines } from '../src/application/use-cases/admin/ManageDisciplines.js';
 import { ListRegisteredUsers } from '../src/application/use-cases/admin/ListRegisteredUsers.js';
 import { ManageQuestions } from '../src/application/use-cases/admin/ManageQuestions.js';
@@ -96,6 +99,7 @@ describe('admin use cases', () => {
       create: async (input) => ({ ...input, createdAt: '', updatedAt: '' }),
       update: async (_id, input) => ({
         id: _id,
+        courseId: input.courseId ?? null,
         name: input.name ?? '',
         targetAccuracy: input.targetAccuracy ?? 80,
         isPublished: input.isPublished ?? false,
@@ -111,5 +115,114 @@ describe('admin use cases', () => {
       .rejects.toThrow('Acesso restrito');
     expect(findQuestions).not.toHaveBeenCalled();
     expect(findDisciplines).not.toHaveBeenCalled();
+  });
+
+  it('creates a course-linked discipline only after admin authorization', async () => {
+    const create = vi.fn(async (input: Parameters<DisciplineRepository['create']>[0]) => ({
+      ...input,
+      createdAt: '',
+      updatedAt: ''
+    }));
+    const adminAuth: AuthGateway = {
+      ...auth,
+      requireRole: async () => ({ ...student, role: 'admin' })
+    };
+    const repository: DisciplineRepository = {
+      findById: async () => null,
+      findMany: async () => [],
+      create,
+      update: async () => {
+        throw new Error('not used');
+      },
+      delete: async () => {}
+    };
+    const input = {
+      id: 'direito-constitucional',
+      courseId: 'direito-constitucional-aplicado',
+      name: 'Direito Constitucional',
+      targetAccuracy: 80,
+      isPublished: true
+    };
+
+    await expect(new ManageDisciplines(repository, adminAuth).create(input))
+      .resolves.toMatchObject(input);
+    expect(create).toHaveBeenCalledWith(input);
+  });
+
+  it('persists a changed course assignment when updating a discipline', async () => {
+    const adminAuth: AuthGateway = {
+      ...auth,
+      requireRole: async () => ({ ...student, role: 'admin' })
+    };
+    const update = vi.fn(async (_id: string, input: Parameters<DisciplineRepository['update']>[1]) => ({
+      id: _id,
+      courseId: input.courseId ?? null,
+      name: input.name ?? 'Disciplina',
+      targetAccuracy: input.targetAccuracy ?? 80,
+      isPublished: input.isPublished ?? true,
+      createdAt: '',
+      updatedAt: ''
+    }));
+    const repository: DisciplineRepository = {
+      findById: async () => ({
+        id: 'direito-constitucional',
+        courseId: null,
+        name: 'Direito Constitucional',
+        targetAccuracy: 80,
+        isPublished: true,
+        createdAt: '',
+        updatedAt: ''
+      }),
+      findMany: async () => [],
+      create: async () => {
+        throw new Error('not used');
+      },
+      update,
+      delete: async () => {}
+    };
+
+    await new ManageDisciplines(repository, adminAuth).update('direito-constitucional', {
+      courseId: 'direito-constitucional-aplicado'
+    });
+
+    expect(update).toHaveBeenCalledWith('direito-constitucional', {
+      courseId: 'direito-constitucional-aplicado'
+    });
+  });
+
+  it('creates valid courses through the repository only for admins', async () => {
+    const adminAuth: AuthGateway = {
+      ...auth,
+      requireRole: async () => ({ ...student, role: 'admin' })
+    };
+    const create = vi.fn(async (input: CreateCourseInput) => ({
+      ...input,
+      createdAt: '',
+      updatedAt: ''
+    }));
+    const repository: CourseRepository = {
+      findById: async () => null,
+      findMany: async () => [],
+      findPublished: async () => [],
+      create,
+      update: async () => {
+        throw new Error('not used');
+      },
+      delete: async () => {}
+    };
+    const manageCourses = new ManageCourses(repository, adminAuth);
+    const input: CreateCourseInput = {
+      id: 'direito-constitucional',
+      title: 'Direito Constitucional',
+      category: 'Novo · Direito',
+      description: 'Curso para concursos.',
+      isPublished: true
+    };
+
+    await expect(manageCourses.create(input)).resolves.toMatchObject(input);
+    expect(create).toHaveBeenCalledWith(input);
+    await expect(manageCourses.create({ ...input, id: 'Direito' })).rejects.toThrow('slug');
+    expect(create).toHaveBeenCalledTimes(1);
+    await expect(new ManageCourses(repository, auth).create(input)).rejects.toThrow('Acesso restrito');
   });
 });

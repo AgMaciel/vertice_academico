@@ -42,6 +42,7 @@ const answer = (
 
 const discipline: Discipline = {
   id: 'lgpd',
+  courseId: null,
   name: 'LGPD',
   targetAccuracy: 80,
   isPublished: true,

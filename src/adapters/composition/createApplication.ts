@@ -1,4 +1,6 @@
 import { ManageDisciplines } from '../../application/use-cases/admin/ManageDisciplines.js';
+import { ManageCourses } from '../../application/use-cases/admin/ManageCourses.js';
+import { ListPublishedCourses } from '../../application/use-cases/catalog/ListPublishedCourses.js';
 import { ManageQuestions } from '../../application/use-cases/admin/ManageQuestions.js';
 import { ListRegisteredUsers } from '../../application/use-cases/admin/ListRegisteredUsers.js';
 import { GetDashboardMetrics } from '../../application/use-cases/analytics/GetDashboardMetrics.js';
@@ -17,6 +19,7 @@ import { createSupabaseClient } from '../../infrastructure/supabase/client.js';
 import { SupabaseAnalyticsRepository } from '../../infrastructure/supabase/repositories/SupabaseAnalyticsRepository.js';
 import { SupabaseAnswerRepository } from '../../infrastructure/supabase/repositories/SupabaseAnswerRepository.js';
 import { SupabaseDisciplineRepository } from '../../infrastructure/supabase/repositories/SupabaseDisciplineRepository.js';
+import { SupabaseCourseRepository } from '../../infrastructure/supabase/repositories/SupabaseCourseRepository.js';
 import { SupabaseQuestionRepository } from '../../infrastructure/supabase/repositories/SupabaseQuestionRepository.js';
 import { SupabaseRegisteredUserRepository } from '../../infrastructure/supabase/repositories/SupabaseRegisteredUserRepository.js';
 import { SupabaseStudyQuestionRepository } from '../../infrastructure/supabase/repositories/SupabaseStudyQuestionRepository.js';
@@ -41,6 +44,7 @@ export function createApplication(environment: ApplicationEnvironment) {
   const studySessionRepository = new SupabaseStudySessionRepository(client);
   const questionRepository = new SupabaseQuestionRepository(client);
   const disciplineRepository = new SupabaseDisciplineRepository(client);
+  const courseRepository = new SupabaseCourseRepository(client);
   const registeredUserRepository = new SupabaseRegisteredUserRepository(client);
 
   return {
@@ -68,7 +72,11 @@ export function createApplication(environment: ApplicationEnvironment) {
     admin: {
       questions: new ManageQuestions(questionRepository, auth),
       disciplines: new ManageDisciplines(disciplineRepository, auth),
+      courses: new ManageCourses(courseRepository, auth),
       users: new ListRegisteredUsers(registeredUserRepository, auth)
+    },
+    catalog: {
+      listCourses: new ListPublishedCourses(courseRepository)
     },
     analytics: new GetDashboardMetrics(new SupabaseAnalyticsRepository(client), auth)
   };

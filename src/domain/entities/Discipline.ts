@@ -1,5 +1,6 @@
 export interface Discipline {
   id: string;
+  courseId: string | null;
   name: string;
   targetAccuracy: number;
   isPublished: boolean;
@@ -7,5 +8,5 @@ export interface Discipline {
   updatedAt: string;
 }
 
-export type CreateDisciplineInput = Pick<Discipline, 'id' | 'name' | 'targetAccuracy' | 'isPublished'>;
+export type CreateDisciplineInput = Pick<Discipline, 'id' | 'courseId' | 'name' | 'targetAccuracy' | 'isPublished'>;
 export type UpdateDisciplineInput = Partial<Omit<CreateDisciplineInput, 'id'>>;

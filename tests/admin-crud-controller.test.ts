@@ -14,6 +14,12 @@ describe('AdminCrudController', () => {
     const controller = new AdminCrudController({
       questions: { list: async () => [] } as unknown as ManageQuestions,
       disciplines: { list: async () => [] } as unknown as ManageDisciplines,
+      courses: {
+        list: async () => [],
+        create: async () => {},
+        update: async () => {},
+        delete: async () => {}
+      },
       users: {
         execute: async () => {
           throw new Error('Falha ao listar inscritos: column profiles.email does not exist');

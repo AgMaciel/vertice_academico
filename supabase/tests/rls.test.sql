@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(14);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data
@@ -116,9 +116,14 @@ select set_config(
 );
 select is((select count(*)::integer from public.questions), 1, 'admin can read the question catalog');
 select lives_ok(
-  $$insert into public.disciplines (id, name, target_accuracy, is_published)
-    values ('admin-created-discipline', 'Admin-created discipline', 80, true)$$,
-  'admin can create disciplines'
+  $$insert into public.courses (id, title, category, description, is_published)
+    values ('rls-test-course', 'RLS test course', 'Teste', 'Curso para validar o catálogo.', true)$$,
+  'admin can create courses'
+);
+select lives_ok(
+  $$insert into public.disciplines (id, course_id, name, target_accuracy, is_published)
+    values ('admin-created-discipline', 'rls-test-course', 'Admin-created discipline', 80, true)$$,
+  'admin can create a discipline linked to a course'
 );
 select lives_ok(
   $$insert into public.questions (
@@ -135,10 +140,22 @@ select lives_ok(
       '{"A":"Sim","B":"Não"}',
       'A',
       '',
-      false
+      true
     )$$,
   'admin can create questions'
 );
+select is(
+  (select question_count from public.vw_published_courses where id = 'rls-test-course'),
+  1,
+  'published course cards count published questions in their disciplines'
+);
 
+reset role;
+set local role anon;
+select is(
+  (select count(*)::integer from public.vw_published_courses where id = 'rls-test-course'),
+  1,
+  'anonymous visitors can see published course cards'
+);
 select * from finish();
 rollback;

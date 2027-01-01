@@ -34,6 +34,7 @@ const question = (id: string): StudyQuestion => ({
 
 const discipline = (id: string, isPublished: boolean): Discipline => ({
   id,
+  courseId: null,
   name: id,
   targetAccuracy: 80,
   isPublished,

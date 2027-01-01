@@ -488,6 +488,43 @@
   background: var(--surface-low);
 }
 
+.study-session-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--outline);
+}
+
+.study-session-stats > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.study-session-stats span,
+.study-session-stats strong,
+.study-session-stats code {
+  font-size: 10px;
+}
+
+.study-session-stats span {
+  color: var(--on-surface-variant);
+}
+
+.study-session-stats strong,
+.study-session-stats code {
+  color: var(--success);
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 500;
+  text-align: right;
+}
+
+.study-session-stats code {
+  color: var(--on-surface-variant);
+}
+
 .study-session-actions {
   display: flex;
   flex-direction: column;

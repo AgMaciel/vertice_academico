@@ -25,6 +25,7 @@ const question: StudyQuestion = {
 
 const discipline: Discipline = {
   id: 'lgpd',
+  courseId: null,
   name: 'LGPD',
   targetAccuracy: 80,
   isPublished: true,
@@ -77,5 +78,26 @@ describe('StudySimulatorView', () => {
     expect(html).toContain('Resposta incorreta · correta: B');
     expect(html).toContain('Revealed after submission.');
     expect(html).not.toContain('data-action="submit"');
+  });
+
+  it('renders live partial accuracy and a shortened session ID in the session map', () => {
+    const answeredRun: ActiveStudyRun = {
+      ...run,
+      sessionId: 'session-123456',
+      outcomes: {
+        q1: {
+          status: 'correct',
+          selectedOption: 'B',
+          correctOption: 'B',
+          explanation: ''
+        }
+      }
+    };
+
+    const html = renderStudyQuestion(answeredRun, 'B', 12);
+
+    expect(html).toContain('Acertos parciais');
+    expect(html).toContain('1 / 1 (100%)');
+    expect(html).toContain('#session');
   });
 });

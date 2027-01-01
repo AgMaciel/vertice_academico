@@ -5,6 +5,7 @@ import { renderAdminPage } from '../src/presentation/admin/AdminCrudView.js';
 const state: AdminCrudState = {
   questions: [],
   disciplines: [],
+  courses: [],
   users: [],
   activeTab: 'questions',
   search: '',
@@ -13,6 +14,8 @@ const state: AdminCrudState = {
   questionEditorId: null,
   disciplineEditorOpen: false,
   disciplineEditorId: null,
+  courseEditorOpen: false,
+  courseEditorId: null,
   message: '',
   messageKind: '',
   busy: false,
@@ -76,6 +79,36 @@ describe('renderAdminPage', () => {
     expect(markup).toContain('data-action="create-first-discipline"');
   });
 
+  it('offers a direct publish or unpublish action for each question', () => {
+    const draftQuestion = {
+      id: 'QST-001',
+      disciplineId: 'lgpd',
+      type: 'mc' as const,
+      difficulty: 'medio' as const,
+      source: 'Material autorizado',
+      prompt: 'Enunciado',
+      options: { A: 'Sim', B: 'Não' },
+      correctOption: 'A',
+      explanation: '',
+      tags: [],
+      isPublished: false,
+      createdAt: '',
+      updatedAt: ''
+    };
+
+    const draftMarkup = renderAdminPage({ ...state, questions: [draftQuestion] });
+    const publishedMarkup = renderAdminPage({
+      ...state,
+      questions: [{ ...draftQuestion, isPublished: true }]
+    });
+
+    expect(draftMarkup).toContain('data-action="toggle-question-publication"');
+    expect(draftMarkup).toMatch(/>\s*Publicar\s*<\/button>/);
+    expect(draftMarkup).toContain('Publicar questão no simulador');
+    expect(publishedMarkup).toMatch(/>\s*Despublicar\s*<\/button>/);
+    expect(publishedMarkup).toContain('Retirar questão do simulador');
+  });
+
   it('renders the registered users tab with escaped personal information', () => {
     const markup = renderAdminPage({
       ...state,
@@ -95,5 +128,37 @@ describe('renderAdminPage', () => {
     expect(markup).toContain('&lt;script&gt;nome&lt;/script&gt;');
     expect(markup).not.toContain('<script>nome');
     expect(markup).not.toContain('data-action="new-discipline"');
+  });
+
+  it('renders course card editing and the course selector for its disciplines', () => {
+    const course = {
+      id: 'direito-constitucional',
+      title: 'Direito Constitucional',
+      category: 'Novo · Direito',
+      description: 'Curso para concursos',
+      isPublished: true,
+      createdAt: '',
+      updatedAt: ''
+    };
+    const courseMarkup = renderAdminPage({
+      ...state,
+      activeTab: 'courses',
+      courses: [course],
+      courseEditorOpen: true,
+      courseEditorId: course.id
+    });
+    const disciplineMarkup = renderAdminPage({
+      ...state,
+      activeTab: 'disciplines',
+      courses: [course],
+      disciplineEditorOpen: true
+    });
+
+    expect(courseMarkup).toContain('Cursos (1)');
+    expect(courseMarkup).toContain('data-action="edit-course"');
+    expect(courseMarkup).toContain('name="title" value="Direito Constitucional"');
+    expect(courseMarkup).toContain('Exibir card na página inicial');
+    expect(disciplineMarkup).toContain('<span>Curso</span>');
+    expect(disciplineMarkup).toContain('value="direito-constitucional"');
   });
 });

@@ -12,6 +12,7 @@ import {
 } from '../dashboard/DashboardView.js';
 import { StudySimulatorController } from '../study/StudySimulatorController.js';
 import { renderStudyLoading } from '../study/StudySimulatorView.js';
+import { renderCourseCards } from './CourseCatalogView.js';
 import { escapeHtml } from '../escapeHtml.js';
 import '../admin/admin.css';
 import '../dashboard/dashboard.css';
@@ -26,33 +27,6 @@ function getRoot(): HTMLDivElement {
   if (!element) throw new Error('O elemento raiz da aplicação não foi encontrado.');
   return element;
 }
-
-const courses = [
-  {
-    category: 'Novo · Engenharia',
-    count: '240 questões',
-    title: 'Estruturas de Dados Avançadas',
-    description: 'Árvores AVL, grafos ponderados e análise assintótica passo a passo.'
-  },
-  {
-    category: 'Novo · Direito',
-    count: '310 questões',
-    title: 'Direito Constitucional Aplicado',
-    description: 'Controle de constitucionalidade, jurisprudência do STF e casos práticos.'
-  },
-  {
-    category: 'Lançamento',
-    count: '180 questões',
-    title: 'Arquitetura Limpa & DDD',
-    description: 'Entidades, casos de uso, portas e adaptadores com exercícios práticos.'
-  },
-  {
-    category: 'Em alta',
-    count: '220 questões',
-    title: 'Direito Administrativo & Licitações',
-    description: 'Nova Lei de Licitações, atos administrativos e responsabilidade civil.'
-  }
-];
 
 const googleIcon = `
   <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -91,20 +65,7 @@ function renderShell(): void {
             Novos cursos e bancos de questões comentadas para Engenharia e Direito,
             com fila adaptativa de revisão e telemetria por disciplina.
           </p>
-          <div class="course-grid">
-            ${courses.map((course) => `
-              <article class="course-card">
-                <div>
-                  <div class="course-card-top">
-                    <span class="course-chip">${course.category}</span>
-                    <span class="mono course-count">${course.count}</span>
-                  </div>
-                  <h2>${course.title}</h2>
-                  <p>${course.description}</p>
-                </div>
-              </article>
-            `).join('')}
-          </div>
+          <div class="course-grid" id="course-grid">${renderCourseCards(null)}</div>
         </div>
 
         <footer class="showcase-footer">
@@ -117,6 +78,21 @@ function renderShell(): void {
       </main>
     </div>`;
   renderLoginPanel();
+}
+
+async function loadShowcaseCourses(): Promise<void> {
+  if (!application) return;
+  const grid = document.querySelector<HTMLElement>('#course-grid');
+  if (!grid) return;
+  try {
+    grid.innerHTML = renderCourseCards(await application.catalog.listCourses.execute());
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Erro inesperado ao carregar os cursos.';
+    const migrationHint = /relation .*courses.*does not exist|could not find .*courses|vw_published_courses|schema cache/i.test(detail)
+      ? ' Aplique supabase/migrations/008_courses_and_course_disciplines.sql.'
+      : '';
+    grid.innerHTML = renderCourseCards(null, `${detail}${migrationHint}`);
+  }
 }
 
 function renderLoginPanel(message?: { text: string; kind: 'error' | 'success' }): void {
@@ -435,6 +411,7 @@ async function signOut(): Promise<void> {
     mode = 'sign-in';
     globalThis.history.replaceState(null, '', `${globalThis.location.pathname}${globalThis.location.search}`);
     renderShell();
+    void loadShowcaseCourses();
   } catch (error) {
     const status = document.querySelector<HTMLParagraphElement>('#dashboard-global-status');
     if (status) {
@@ -666,6 +643,7 @@ async function initialize(): Promise<void> {
   const isPasswordRecovery = new URLSearchParams(globalThis.location.search).get('flow') === 'recovery';
   if (isPasswordRecovery) mode = 'update-password';
   renderShell();
+  void loadShowcaseCourses();
   try {
     currentUser = await application.auth.getCurrentUser();
     if (isPasswordRecovery) currentUser = null;
