@@ -300,7 +300,7 @@ function renderCourseForm(state: AdminCrudState): string {
         </label>
         <footer class="admin-editor-actions">
           <button type="button" class="admin-secondary-button" data-action="close-editor" ${state.busy ? 'disabled' : ''}>Descartar</button>
-          <button type="submit" class="dashboard-primary-button" ${state.busy ? 'disabled' : ''}>
+          <button type="submit" class="dashboard-primary-button" data-action="submit-course" ${state.busy ? 'disabled' : ''}>
             ${state.busy ? 'Salvando…' : course ? 'Salvar alterações' : 'Criar curso'}
           </button>
         </footer>
@@ -364,7 +364,7 @@ function renderDisciplineForm(state: AdminCrudState): string {
         </label>
         <footer class="admin-editor-actions">
           <button type="button" class="admin-secondary-button" data-action="close-editor" ${state.busy ? 'disabled' : ''}>Descartar</button>
-          <button type="submit" class="dashboard-primary-button" ${state.busy ? 'disabled' : ''}>
+          <button type="submit" class="dashboard-primary-button" data-action="submit-discipline" ${state.busy ? 'disabled' : ''}>
             ${state.busy ? 'Salvando…' : discipline ? 'Salvar alterações' : 'Criar disciplina'}
           </button>
         </footer>

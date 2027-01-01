@@ -368,6 +368,13 @@ export class AdminCrudController {
           );
         }
         break;
+      case 'submit-discipline':
+      case 'submit-course': {
+        event.preventDefault();
+        const form = button.closest<HTMLFormElement>('form');
+        if (form) this.submitAdminForm(form);
+        break;
+      }
       case 'close-editor':
         this.questionEditorOpen = false;
         this.disciplineEditorOpen = false;
@@ -406,9 +413,12 @@ export class AdminCrudController {
 
   private handleSubmit(event: SubmitEvent): void {
     if (!(event.target instanceof HTMLFormElement)) return;
-    const form = event.target;
-    if (!this.root?.contains(form)) return;
     event.preventDefault();
+    this.submitAdminForm(event.target);
+  }
+
+  private submitAdminForm(form: HTMLFormElement): void {
+    if (!this.root?.contains(form)) return;
     if (this.busy || !form.reportValidity()) return;
 
     if (form.id === 'admin-question-filter') {

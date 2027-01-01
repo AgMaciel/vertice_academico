@@ -158,7 +158,9 @@ describe('renderAdminPage', () => {
     expect(courseMarkup).toContain('data-action="edit-course"');
     expect(courseMarkup).toContain('name="title" value="Direito Constitucional"');
     expect(courseMarkup).toContain('Exibir card na página inicial');
+    expect(courseMarkup).toContain('data-action="submit-course"');
     expect(disciplineMarkup).toContain('<span>Curso</span>');
     expect(disciplineMarkup).toContain('value="direito-constitucional"');
+    expect(disciplineMarkup).toContain('data-action="submit-discipline"');
   });
 });
